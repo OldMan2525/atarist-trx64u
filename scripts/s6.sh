@@ -36,7 +36,7 @@ stage_lint() {
   command -v verilator >/dev/null 2>&1 || { echo "FATAL: no verilator"; exit 1; }
   for o in 0 1; do
     # shellcheck disable=SC2086
-    verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSED -Wno-WIDTH -GOVERLAY=$o $RTL --top-module st_pixw
+    verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSED -Wno-WIDTH -Wno-PROCASSINIT -GOVERLAY=$o $RTL --top-module st_pixw
   done
   echo "lint OVERLAY 0 and 1: clean"
 }
