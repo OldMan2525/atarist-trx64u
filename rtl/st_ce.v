@@ -1,12 +1,13 @@
 // S3: the clock enable of the ST machine (st_mem's partner). Written for this project.
 //
-// The machine runs on a gated clock: BUFGCE(base clock, ce latched while the base clock is low). `ce` is the flop that feeds the
-// BUFGCE's CE pin: ce = 1 after base edge j means base edge j+1 is a rising edge of the machine clock (a "machine edge").
-// st_mem gets the same flop as `m_edge`, so it counts machine edges and not base clocks.
+// The machine runs on a gated clock: BUFGCE(base clock, CE). `ce` drives the BUFGCE's CE pin: ce = 1 in the clock before a base edge
+// means that edge is a rising edge of the machine clock (a "machine edge"). The BUFGCE latches CE while the base clock is low, so `ce`
+// may be combinational (it must only be stable, setup, before the rising edge): it is `tick | owed` AND NOT `hold`, where hold comes
+// from st_mem's BRAM output. st_mem gets the same wire as `m_edge`.
 //
 // NCO: `tick` fires at exactly F_st / F_base on average (FTW = 2^32 * F_st / F_base). A tick is owed until a machine edge is
-// granted for it: while `hold` (from st_mem) blocks, ticks pile up in `owed`; afterwards the machine gets an edge in every base
-// clock until `owed` is zero again (the base clock is faster than F_st, so it catches up). Averaged over a few ms the machine
+// granted for it: while `hold` blocks, ticks pile up in `owed`; afterwards the machine gets an edge in every base clock
+// until `owed` is zero again (the base clock is faster than F_st, so it catches up). Averaged over a few ms the machine
 // keeps real time as long as the stalls take less than (F_base - F_st) / F_base of the time (5.6 % at 34 MHz).
 //   `owed` is the lag of the machine behind real time, in machine clocks (st_lag_max = its maximum).
 //   A debt beyond 2^DW - 1 is dropped and counted (st_lost): the machine then really runs slow.
@@ -18,7 +19,7 @@ module st_ce #(
     input  wire        clk,
     input  wire        rst,
     input  wire        hold,                       // st_mem: do not grant the next machine edge
-    output reg         ce = 1'b0,
+    output wire        ce,                         // the next base edge is a machine edge
     output reg [31:0]  st_edges = 32'd0,           // machine edges granted
     output reg [31:0]  st_blocked = 32'd0,         // base clocks in which hold stopped an edge that was due
     output reg [31:0]  st_lost = 32'd0,            // ticks dropped because the debt was full
@@ -26,20 +27,19 @@ module st_ce #(
     output wire [DW-1:0] lag                       // the debt now
 );
     reg  [31:0]  acc  = 32'd0;
+    reg          tick = 1'b0;                      // this clock's tick (the carry of the accumulator, one clock ahead)
     reg  [DW-1:0] owed = {DW{1'b0}};
     wire [32:0]  sum  = {1'b0, acc} + {1'b0, FTW};
-    wire         tick = sum[32];
-    wire [DW:0]  avail = {1'b0, owed} + {{DW{1'b0}}, tick};
-    wire         due  = |avail;
-    wire         go   = due & ~hold;
-    wire [DW:0]  nxt  = avail - {{DW{1'b0}}, go};
+    wire         due  = tick | (|owed);
+    assign ce  = due & ~hold & ~rst;
     assign lag = owed;
+    wire [DW:0]  nxt  = {1'b0, owed} + {{DW{1'b0}}, tick} - {{DW{1'b0}}, ce};
     always @(posedge clk) begin
         if (rst) begin
-            acc <= 32'd0; owed <= {DW{1'b0}}; ce <= 1'b0;
+            acc <= 32'd0; tick <= 1'b0; owed <= {DW{1'b0}};
         end else begin
             acc  <= sum[31:0];
-            ce   <= go;
+            tick <= sum[32];
             if (nxt[DW]) begin                     // the debt does not fit: drop this tick
                 owed <= {DW{1'b1}};
                 st_lost <= st_lost + 32'd1;
@@ -47,7 +47,7 @@ module st_ce #(
                 owed <= nxt[DW-1:0];
                 if (nxt[DW-1:0] > st_lag_max) st_lag_max <= nxt[DW-1:0];
             end
-            if (go) st_edges <= st_edges + 32'd1;
+            if (ce) st_edges <= st_edges + 32'd1;
             if (due & hold) st_blocked <= st_blocked + 32'd1;
         end
     end
