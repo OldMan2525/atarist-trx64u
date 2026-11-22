@@ -140,10 +140,10 @@ diff -ruN -x obj_dir orig/CORE/sim/build.sh new/CORE/sim/build.sh
  echo "Done: obj_dir/simst"
 diff -ruN -x obj_dir orig/CORE/sim/ikbd_ld_sys.v new/CORE/sim/ikbd_ld_sys.v
 --- orig/CORE/sim/ikbd_ld_sys.v	1970-01-01 00:00:00.000000000 +0000
-+++ new/CORE/sim/ikbd_ld_sys.v	2026-11-22 09:50:35.469361319 +0000
-@@ -0,0 +1,43 @@
++++ new/CORE/sim/ikbd_ld_sys.v	2026-11-22 11:59:11.644233745 +0000
+@@ -0,0 +1,44 @@
 +// S4 sim: the IKBD ROM loader (ikbd_rom_ld) with a model of the DDR2 window that holds the firmware image.
-+// The image comes from ikbd.hex (the same file the upstream sim reads into MCU_BIROM), so a run with this loader
++// The image comes from ikbd.mem (build.sh copies it to obj_dir; the same data as the ikbd.hex the upstream ROM reads), so a run with this loader
 +// must behave exactly like a run without it. Clock = clk_96 here (ui_clk in the real core).
 +module ikbd_ld_sys (
 +    input  wire        clk,
@@ -155,7 +155,7 @@ diff -ruN -x obj_dir orig/CORE/sim/ikbd_ld_sys.v new/CORE/sim/ikbd_ld_sys.v
 +);
 +    localparam [26:0] BASE = 27'h0A30000;
 +    reg [7:0] img [0:4095];
-+    initial $readmemh("../rom/ikbd.hex", img, 0);
++    initial $readmemh("ikbd.mem", img, 0);
 +
 +    wire [26:0] c_addr; wire [2:0] c_cmd; wire c_en; reg c_rdy = 0; reg [127:0] c_rd_data = 0; reg c_rd_valid = 0;
 +    wire busy, done, err_blank, err_to; wire [15:0] sum;
@@ -178,11 +178,12 @@ diff -ruN -x obj_dir orig/CORE/sim/ikbd_ld_sys.v new/CORE/sim/ikbd_ld_sys.v
 +            end
 +        end
 +    end
-+    reg done_d = 0;
++    reg done_d = 0, err_d = 0;
 +    always @(posedge clk) begin
 +        done_d <= done;
 +        if (done & ~done_d) $display("S4 ikbd_rom_ld: loaded 4096 bytes, sum %h", sum);
-+        if ((err_blank | err_to) & ~rst) $display("S4 ikbd_rom_ld: ERROR blank=%b timeout=%b", err_blank, err_to);
++        if ((err_blank | err_to) & ~err_d & ~rst) $display("S4 ikbd_rom_ld: ERROR blank=%b timeout=%b", err_blank, err_to);
++        err_d <= err_blank | err_to;
 +    end
 +endmodule
 diff -ruN -x obj_dir orig/CORE/sim/tb_top.sv new/CORE/sim/tb_top.sv
