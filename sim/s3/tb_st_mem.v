@@ -1,16 +1,18 @@
 // S3 bench: st_mem + st_ce + a behavioural DDR2 (mig_ui_model from the TRX tree, random ready, fixed + random latency, frame-writer
-// bursts that hold the port) against a reference array. The "machine" is a model of the ST's bus cycle on the gated clock:
-//   - it counts machine edges (base edges with ce = 1), 4 per bus cycle: edge k (mp = 0) samples the request, k+2 (mp = 2) is where
-//     dout / rom_dout change, k+3 (mp = 3) is where the machine uses the data;
-//   - it presents the request of the next bus cycle at edge mp = 3 (flop outputs, valid before the next edge) and clk_8_en one
-//     machine cycle earlier, as bram_m65 expects.
+// bursts that hold the port) against a reference array. The "machine" is a model of the ST's bus cycle on the gated clock, with the
+// timing measured in the S2 sim (see st_mem.v):
+//   - it counts machine edges (base edges with ce = 1), 4 per bus cycle. At edge A (mp = 3 before it) it presents the request of the
+//     bus cycle and drops clk_8_en (which it raised after the edge before); the flops of the machine would see the old dout at edge
+//     A+2 (mp = 1) and the new one at A+3 (mp = 2); a falling-edge flop at A+2.5 sees the new one too;
+//   - st_mem takes the request in the base clock after A, reads the cache, and must change dout / rom_dout exactly at the base
+//     edge that is machine edge A+2, with the clock enable low before it on a miss.
 // Accesses are random RAM reads/writes (uniform, hot set, video-like streams, write-heavy small area, power-of-two strides, region
 // borders), ROM fetches (TOS, cartridge, other regions) and writes to TOS (dropped), NACC in total (RAM requests + ROM fetches).
 // Assertions (counted, printed, must all be 0):
-//   early   dout / rom_dout differ from the old value at machine edge k+2 (they changed before k+2)
-//   data    dout / rom_dout differ from the reference at an edge from k+3 on
-//   offedge dout / rom_dout changed at a base edge that was not machine edge k+2
-//   noready machine edge k+2 granted while the data were not there (the clock enable did not drop before it)
+//   early   dout / rom_dout differ from the old value at machine edge A+2 (they changed before A+2)
+//   data    dout / rom_dout differ from the reference at an edge from A+3 on
+//   offedge dout / rom_dout changed at a base edge that was not machine edge A+2
+//   noready machine edge A+2 granted while the data were not there (the clock enable did not drop before it)
 //   viol    st_mem's own st_viol, and st_cycles != the accesses the bench issued
 // NOHOLD=1 (negative control): st_ce ignores hold; the assertions MUST fire.
 // Reports: hits, misses, stalled accesses, stall fraction (blocked base clocks, in machine clocks, over machine time: the figure of
@@ -26,7 +28,6 @@ module tb_st_mem;
     parameter BURST_MAX  = 48;         // ui clocks a burst holds the port (1..BURST_MAX)
     parameter SEED       = 1;
     parameter NOHOLD     = 0;
-    parameter PHASE      = 0;
     parameter [31:0] FTW = 32'd4052848999;      // 32.083333 / 34 MHz
     parameter real   F_BASE = 34.0;
     parameter real   F_ST   = 32.083333;
@@ -41,7 +42,7 @@ module tb_st_mem;
     always @(posedge clk) begin cyc <= cyc + 1; if (cyc == 10) rst <= 0; if (cyc == 2500) flush <= 0; end
 
     // ---------------------------------------------------------------- DUT
-    wire        ce, hold;
+    wire        ce, hold;               // ce is combinational: the BUFGCE's CE
     wire [31:0] ce_edges, ce_blocked, ce_lost;
     wire [17:0] ce_lag_max, ce_lag;
     st_ce #(.FTW(FTW)) cegen (.clk(clk), .rst(rst), .hold(NOHOLD ? 1'b0 : hold), .ce(ce),
@@ -75,7 +76,7 @@ module tb_st_mem;
         .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_valid));
     wire c_rdy = app_rdy & ~burst & (c_is_rd | app_wdf_rdy);
 
-    st_mem #(.BASE(BASE), .TOS_BASE(TOS_BASE), .CART_BASE(CART_BASE), .PHASE(PHASE)) dut (
+    st_mem #(.BASE(BASE), .TOS_BASE(TOS_BASE), .CART_BASE(CART_BASE)) dut (
         .clk(clk), .rst(rst), .flush(flush), .m_edge(ce), .hold(hold),
         .clk_8_en(m_en), .req(m_req), .we(m_we), .ds(m_ds), .addr(m_addr), .din(m_din), .dout(dout),
         .rom_oe(m_rom_oe), .rom_addr(m_rom_addr), .rom_dout(rom_dout), .take_o(take_o), .quiet(quiet),
@@ -186,22 +187,22 @@ module tb_st_mem;
     reg        iss_req, iss_rom;
     always @(posedge clk) begin
         pce <= ce; pmp <= mp; dout_q <= dout; rom_q <= rom_dout;
-        // a change of dout / rom_dout is only allowed at the base edge that was machine edge k+2
-        if (cyc > 2600 && (dout !== dout_q || rom_dout !== rom_q) && !(pce && pmp == 2'd2)) begin
+        // a change of dout / rom_dout is only allowed at the base edge that was machine edge A+2 (mp = 1 before it)
+        if (cyc > 2600 && (dout !== dout_q || rom_dout !== rom_q) && !(pce && pmp == 2'd1)) begin
             e_off = e_off + 1;
             if (e_off < 5) $display("ASSERT offedge @%0t: dout %h->%h rom %h->%h (ce %b mp %0d)", $time, dout_q, dout, rom_q, rom_dout, pce, pmp);
         end
         if (ce) begin
             if (cyc > 2600) begin
-                // the machine edge k+2 granted without the data
-                if (dut.act && dut.ec && !dut.rdy_r) begin
+                // the machine edge A+2 granted without the data
+                if (dut.rel_now && !dut.ready_now) begin
                     e_noready = e_noready + 1;
-                    if (e_noready < 5) $display("ASSERT noready @%0t: machine edge k+2 granted, no data (miss %0d)", $time, s_miss);
+                    if (e_noready < 5) $display("ASSERT noready @%0t: machine edge A+2 granted, no data (miss %0d)", $time, s_miss);
                 end
-                if (mp == 2'd2) begin
+                if (mp == 2'd1) begin
                     if (dout !== exp_dout || rom_dout !== exp_rom) begin
                         e_early = e_early + 1;
-                        if (e_early < 5) $display("ASSERT early @%0t: dout %h (%h) rom %h (%h) before edge k+2 is over", $time, dout, exp_dout, rom_dout, exp_rom);
+                        if (e_early < 5) $display("ASSERT early @%0t: dout %h (%h) rom %h (%h) before edge A+2 is over", $time, dout, exp_dout, rom_dout, exp_rom);
                     end
                     if (nx_d) begin exp_dout <= nx_dout; nx_d <= 0; end
                     if (nx_r) begin exp_rom  <= nx_rom;  nx_r <= 0; end
@@ -213,7 +214,7 @@ module tb_st_mem;
             m_en <= (mp == 2'd2);
             mp <= mp + 2'd1;
             if (mp == 2'd3 && run && !done) begin
-                // the next bus cycle's signals (valid before its first edge)
+                // this edge is A: the machine presents the bus cycle's signals (flop outputs, valid after the edge)
                 if (mode_left == 0) begin
                     rnd; mode = (rs[10:8] % 6); mode_left = 2000 + (rs[27:12] % 6000);
                     rnd; hot_base = {rs[20:12], 12'd0};
@@ -245,7 +246,7 @@ module tb_st_mem;
                 end
             end
             if (mp == 2'd0) begin
-                // this edge is edge k: the DUT samples what the machine presents now. Work out what it must answer.
+                // this edge is A+1: the DUT has taken (or takes now) what the machine presented at A. Work out what it must answer.
                 if (m_req) begin
                     n_issued = n_issued + 1;
                     lat = m_addr;
@@ -281,7 +282,7 @@ module tb_st_mem;
             last_n = n_issued;
         end
         if (stuck > 3) begin $display("FAIL: no progress (n=%0d)", n_issued); $finish; end
-        if (done && mp == 2'd2 && ce) begin
+        if (done && mp == 2'd1 && ce) begin
             fin = 1;
             report;
         end

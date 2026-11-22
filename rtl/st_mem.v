@@ -5,23 +5,26 @@
 // ---- What it replaces: the memory port of atarist_m65 #(.BRAM_MEM(2)) (bram_m65.v interface and timing, PLAN.md "S2 design")
 // bram_m65 runs on clk_96, 12 cycles per 8 MHz bus cycle, t synchronised to mhz8_en1. At t = 0 it takes a RAM request (req, we,
 // ds, din, 24-bit word addr) or, if there is none, a ROM fetch (rom_oe and rom_addr != the last address it took); read data goes
-// into dout / rom_dout at t = 6. t = 0, 3, 6, 9 are the rising edges of clk_32, the "machine edges":
-//      edge k    : the request is sampled (pre-edge values of the machine's flops)            <- take
-//      edge k+2  : dout / rom_dout change (the machine's flops still see the old value at k+2)  <- release
-//      edge k+3  : the machine uses the data
+// into dout / rom_dout at t = 6. MEASURED in the S2 sim (probe, S3): t = 0 is one clk_96 clock = 1/3 of a machine cycle AFTER a
+// machine edge (clk_32 rising edge); every mem_* signal changes only at machine edges (nothing at the falling edge), so the request it
+// takes is what the machine's flops present after that edge A; dout / rom_dout change 1/3 cycle after machine edge A+2, i.e. the flops
+// of the machine see the old data at edge A+2 and the new data at A+3, and the falling-edge flops (the shifter's shdout) see the new
+// data at A+2.5. That is the "k, k+2, k+3" of the S2 text (k = A).
 // Here the machine runs on a gated clock and this module on the UNGATED base clock `clk` (same MMCM output, one clock for Vivado).
-// `m_edge` is the flop that feeds the BUFGCE's CE (st_ce.ce): m_edge = 1 at a base edge means that edge is a machine edge. Every
-// machine-side input is used ONLY at base edges with m_edge = 1 (as pre-edge values, exactly what a flop on the gated clock sees), so
-// the module counts machine edges and never needs clk_96.
+// `m_edge` is the clock enable of the machine (st_ce.ce, the BUFGCE's CE): m_edge = 1 at a base edge means that edge is a machine
+// edge. The machine's signals are only looked at in the base clock after a machine edge A (so they are what the flops present after A)
+// and `clk_8_en` only at machine edges, so the module counts machine edges and never needs clk_96.
+//      base edge a      machine edge A      the machine presents the request
+//      base edge a+1    take                request registered, BRAMs read with the raw address (this clock: raw address -> BRAM)
+//      clock (a+1, a+2) lookup              hit? comes from the BRAM output; it decides about the machine edge A+2
+//      machine edge A+2 release             dout / rom_dout <= data, as a flop on the machine clock would see it
 //
 // ---- The hard rule (checked by an assertion in sim/s3/tb_st_mem.v, and by st_viol here)
-//   dout / rom_dout change only at the base edge that IS machine edge k+2, never earlier, never later, and the machine edge k+2 is
-//   never granted before the data are there: on a miss `hold` is raised in the clock in which st_ce decides about edge k+2, so
-//   the clock enable is low before that edge (a stricter reading of "before k+3": a negedge flop in the machine, between k+2 and
-//   k+3, then sees the new data too, as it does with bram_m65). A hit (2 base clocks between k and k+2) never holds.
-//     base clk:   b0 (edge k)     b0+1 (k+1)         b0+2 (k+2)
-//     lookup:     raw addr -> BRAM | hit? -> stg, rdy | dout <= stg
-//     decision for edge k+2 (hold) is taken in the clock after b0, from the BRAM output: hit -> go, miss -> hold.
+//   dout / rom_dout change only at the base edge that IS machine edge A+2, never earlier, never later, and the machine edge A+2 is
+//   never granted before the data are there: on a miss `hold` is raised in the clock in which st_ce decides about edge A+2
+//   (hold is combinational from the BRAM output; ce = tick & ~hold drives the BUFGCE's CE, whose latch makes that glitch free), so the
+//   clock enable is low before edge A+2. Not only before A+3: the shifter latches the data on a falling edge (A+2.5).
+//   A hit (the BRAM output after base edge a+1, release at a+2 at the earliest) never holds.
 //
 // ---- Memory map (24-bit word addresses = byte address / 2, as bram_m65), DDR2 word address = BASE + offset
 //   ST RAM    4 MB  $000000-$3FFFFF  word 0x000000-0x1FFFFF  -> BASE
@@ -85,7 +88,6 @@ module st_mem #(
     parameter [26:0] BASE      = 27'h0800000,     // DDR2 word address of ST RAM word 0 (byte 0x1000000: the core's window starts there)
     parameter [26:0] TOS_BASE  = 27'h0A00000,     // + 4 MB: TOS (256 KB, loaded to $E00000)
     parameter [26:0] CART_BASE = 27'h0A20000,     // + 256 KB: cartridge (128 KB, $FA0000)
-    parameter [1:0]  PHASE     = 2'd0,            // phase of the bus cycle against clk_8_en: see "u" (checked in the S2 sim)
     parameter        ROM_WR    = 0                // 1: writes to TOS / cartridge are stored (as st_mem_model.v)
 ) (
     input  wire        clk,                       // the ungated base clock
@@ -128,20 +130,27 @@ module st_mem #(
     output reg  [31:0] st_rowr = 32'd0,           // writes to TOS / cartridge (dropped unless ROM_WR)
     output reg  [31:0] st_stalled = 32'd0,        // accesses that raised hold at least once
     output reg  [31:0] st_hold_clk = 32'd0,       // base clocks with hold raised
-    output reg  [31:0] st_viol = 32'd0,           // machine edge k+2 granted without the data (must stay 0)
+    output reg  [31:0] st_viol = 32'd0,           // machine edge A+2 granted without the data (must stay 0)
     output reg  [31:0] st_age_max = 32'd0         // the longest time (base clocks) from take to answer
 );
     localparam IW = 11;                           // 2048 lines of 16 bytes = 32 KB
     localparam TW = 1 + 20 - IW;                  // valid + the line bits above the index (line = 20 bits: region 2 + word offset 18)
 
     // ------------------------------------------------------------------ the bus cycle: phase and take
-    // u = phase in machine edges. bram_m65 starts its 12-clock cycle when it first sees clk_8_en high (t <= 10, FIRST three clk_96
-    // clocks later = one machine edge): the machine edge after the one at which clk_8_en is first seen high is edge k (u = 0 before it).
+    // clk_8_en (mhz8_en1) is high for one machine cycle every 4. bram_m65 sees it rise and takes its request 1/3 cycle after the
+    // NEXT machine edge: that edge is the A of the text above. So: A = the machine edge at which clk_8_en is first seen high (pre-edge);
+    // u counts machine edges and wraps, A is also the edge with u = 3 before it.
     reg [1:0] u = 2'd0;
     reg       en_d = 1'b0;
-    always @(posedge clk) if (m_edge) begin
-        en_d <= clk_8_en;
-        u    <= (clk_8_en & ~en_d) ? PHASE : u + 2'd1;
+    reg       a_d = 1'b0;                         // the base clock after a machine edge A
+    wire      seen = clk_8_en & ~en_d;
+    wire      isA  = m_edge & (seen | (u == 2'd3));
+    always @(posedge clk) begin
+        a_d <= isA;
+        if (m_edge) begin
+            en_d <= clk_8_en;
+            u    <= seen ? 2'd0 : u + 2'd1;
+        end
     end
 
     function [23:0] dec(input [23:0] a);          // {none, region(2), offset(21)}: region 0 RAM, 1 TOS, 2 cartridge
@@ -164,25 +173,25 @@ module st_mem #(
 
     reg [23:0] addr_latch = 24'd0;                // the address of the last access taken (bram_m65: addr_latch)
     wire       rom_take = rom_oe & (addr_latch != rom_addr);
-    wire       take_ram = m_edge & (u == 2'd0) & req;
-    wire       take_rom = m_edge & (u == 2'd0) & ~req & rom_take;
+    wire       take_ram = a_d & req;
+    wire       take_rom = a_d & ~req & rom_take;
     wire       take     = (take_ram | take_rom) & ~flush & ~rst;
     assign take_o = take;
     wire [23:0] ta      = req ? addr : rom_addr;
     wire [23:0] ta_dec  = dec(ta);
-    wire        sel_new = m_edge & (u == 2'd0);   // the BRAMs are read with the raw address at the take edge
+    wire        sel_new = a_d;                    // the BRAMs are read with the raw address at the take edge
 
     // ------------------------------------------------------------------ the request
     localparam S_IDLE = 2'd0, S_LOOK = 2'd1, S_RELOOK = 2'd2;
     reg [1:0]  st = S_IDLE;
-    reg        act = 1'b0;                        // a request is taken and edge k+2 has not happened yet
-    reg        ec = 1'b0;                         // machine edge k+1 has happened
+    reg        act = 1'b0;                        // a request is taken and machine edge A+2 has not happened yet
+    reg        ec = 1'b0;                         // machine edge A+1 has happened
     reg        rdy_r = 1'b0;                      // the answer is in stg (or the write is in the command FIFO)
     reg        r_we = 1'b0, r_rom = 1'b0, r_none = 1'b0;
     reg [22:0] r_lin = 23'd0;                     // {region(2), offset(21)}
     reg  [1:0] r_be = 2'b00;
     reg [15:0] r_din = 16'd0;
-    reg [15:0] stg = 16'd0;                       // the answer, released into dout / rom_dout at edge k+2
+    reg [15:0] stg = 16'd0;                       // the answer, released into dout / rom_dout at machine edge A+2
     reg        pf_chk = 1'b0;                     // look at the next line (prefetch) in the clock after a hit
     reg        held_seen = 1'b0;
 
@@ -247,14 +256,16 @@ module st_mem #(
     always @(posedge clk) ui_idle_s <= {ui_idle_s[0], u_idle};
     assign quiet = (st == S_IDLE) & ~act & ~pf_chk & ~fill_inflight & ~cf_wr & ui_idle_s[1];
 
-    // ---- hold: the decision for machine edge k+2 (and k+3 ...) is taken while this request is not answered.
-    // ready_now: the answer is in stg now, or it is written into stg at the coming base edge (so it is there at the next one, the
-    // earliest base edge at which the machine edge granted by this decision can happen).
+    // ---- hold: the decision about machine edge A+2 (ec: A+1 has happened) is taken while the request is not answered.
+    // ready_now: the answer is in stg, or it comes out of the BRAM / the fill in this very clock (cur_data), so a machine edge granted
+    // now (A+2 if ec) can hand it over at once.
     wire ok_look   = r_none | (r_we ? ((r_ro & (ROM_WR == 0)) | ~cf_full) : hit);
     wire will_set  = ((st == S_LOOK) & ok_look) | ((st == S_RELOOK) & crit_valid);
     wire ready_now = rdy_r | will_set;
-    // edges up to and including the one that ends this clock (ec + m_edge) >= 1: the decision is about edge k+2 or later
-    assign hold = act & (ec | m_edge) & ~ready_now & ~flush & ~rst;
+    wire [15:0] cur_data = r_none ? 16'hFFFF : (st == S_RELOOK) ? crit_q : hit_word;
+    wire [15:0] rel_data = rdy_r ? stg : cur_data;
+    wire        rel_now  = act & m_edge & ec;      // this base edge is machine edge A+2
+    assign hold = act & ec & ~ready_now & ~flush & ~rst;
 
     // ---- BRAMs
     integer k;
@@ -326,22 +337,11 @@ module st_mem #(
             fl_cnt <= 0;
             if (hold) held_seen <= 1'b1;
 
-            // machine edges k+1 and k+2 of the request in hand
-            if (act && m_edge) begin
-                if (!ec) ec <= 1'b1;
-                else begin                         // this base edge is machine edge k+2: hand the data over
-                    if (!rdy_r) st_viol <= st_viol + 32'd1;
-                    if (!r_we) begin
-                        if (r_rom) rom_dout <= stg; else dout <= stg;
-                    end
-                    act <= 1'b0; rdy_r <= 1'b0;
-                    if (held_seen || hold) st_stalled <= st_stalled + 32'd1;
-                    held_seen <= 1'b0;
-                end
-            end
+            // machine edge A+1 of the request in hand (the release at A+2 is after the case below, it must win)
+            if (act && m_edge && !ec) ec <= 1'b1;
 
             if (take) begin
-                act <= 1'b1; ec <= 1'b0; rdy_r <= 1'b0; st <= S_LOOK; held_seen <= 1'b0;
+                act <= 1'b1; ec <= m_edge; rdy_r <= 1'b0; st <= S_LOOK; held_seen <= 1'b0;   // the take edge itself can be machine edge A+1
                 r_we <= req & we; r_rom <= ~req; r_none <= ta_dec[23]; r_lin <= ta_dec[22:0];
                 r_be <= ds; r_din <= din;
                 addr_latch <= ta;
@@ -412,6 +412,17 @@ module st_mem #(
             end
             default: ;                             // S_IDLE: a take (above) starts the request
             endcase
+
+            // machine edge A+2: hand the data over (after the case: rdy_r / act must end up 0)
+            if (rel_now) begin
+                if (!ready_now) st_viol <= st_viol + 32'd1;
+                if (!r_we) begin
+                    if (r_rom) rom_dout <= rel_data; else dout <= rel_data;
+                end
+                act <= 1'b0; rdy_r <= 1'b0;
+                if (held_seen) st_stalled <= st_stalled + 32'd1;
+                held_seen <= 1'b0;
+            end
         end
     end
 
