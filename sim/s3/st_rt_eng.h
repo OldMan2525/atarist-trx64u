@@ -4,10 +4,12 @@
 // number of base clocks it took and dout / rom_dout as they are after the granted base edge.
 #pragma once
 #include "Vst_rt.h"
+#include "verilated.h"
 #include <cstdint>
 #include <cstdlib>
 
 struct StRt {
+    VerilatedContext* ctx;   // its own context: two models in one context must not share the name TOP (Verilator 5.0x aborts)
     Vst_rt* m;
     double half_b, half_u, tb, tu;
     bool base_hi = false;
@@ -16,7 +18,8 @@ struct StRt {
     double f_base;
 
     StRt() {
-        m = new Vst_rt;
+        ctx = new VerilatedContext;
+        m = new Vst_rt{ctx, "st_rt"};
         f_base = getenv("ST_BASE") ? atof(getenv("ST_BASE")) : 34.0;
         half_b = 0.5e6 / f_base;        // ps
         half_u = 0.5e6 / 75.0;
@@ -31,7 +34,7 @@ struct StRt {
             run_one_base();
         }
     }
-    ~StRt() { m->final(); delete m; }
+    ~StRt() { m->final(); delete m; delete ctx; }
 
     // one base clock: all ui_clk toggles up to its rising edge, the rising edge, then the falling edge
     void run_one_base() {
