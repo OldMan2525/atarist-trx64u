@@ -32,6 +32,7 @@ module tb_ikbd_ld;
     function integer rnd(input integer n); begin seed = seed * 1103515245 + 12345; rnd = ((seed >>> 8) & 32'h7fffff) % n; end endfunction
     integer errors = 0;
 
+    reg idle_seen = 0;
     reg [127:0] line_now;
     integer j, lat, pend = 0, wr_after_hold_fall = 0, ld_writes = 0, last_write_t = 0, hold_fall_t = 0;
     reg hold_d = 1;
@@ -64,7 +65,6 @@ module tb_ikbd_ld;
     end
     // random st_idle
     // st_idle is low for random stretches while the copier waits for it, and is not looked at later (the copier owns the port)
-    reg idle_seen = 0;
     always @(posedge ui_clk) st_idle <= (dut.st > 3'd1) ? 1'b1 : (rnd(5) == 0);
 
     task fill(input integer mode);   // 0 random, 1 all FF, 2 all 00

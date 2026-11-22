@@ -84,12 +84,13 @@ stage_run() {
   stage_compare
 }
 
-bytes_of() { grep -E '^IKBD byte ' "$OUT/$1.log" | sed 's/^IKBD byte //' | tr '\n' ' '; }
+bytes_of() { { grep -E '^IKBD byte ' "$OUT/$1.log" || true; } | sed 's/^IKBD byte //' | tr '\n' ' '; }
 
 stage_compare() {
   local f
   for f in ref ext ref0; do [ -f "$OUT/$f.log" ] || { echo "FATAL: run first ($f.log missing)"; exit 1; }; done
   local br be b0 nr ne n0
+  for f in ref ext ref0; do echo "log $f: $(wc -l < "$OUT/$f.log") lines, $(grep -c 'IKBD byte' "$OUT/$f.log" || true) IKBD byte lines, last: $(tail -n1 "$OUT/$f.log" | cut -c1-70)"; done
   br=$(bytes_of ref); be=$(bytes_of ext); b0=$(bytes_of ref0)
   nr=$(echo "$br" | wc -w); ne=$(echo "$be" | wc -w); n0=$(echo "$b0" | wc -w)
   echo "IKBD bytes: ref $nr, ext $ne, ref without key $n0"
