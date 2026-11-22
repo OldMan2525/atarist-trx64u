@@ -1,0 +1,184 @@
+diff -u a/CORE/sim/build.sh b/CORE/sim/build.sh
+--- a/CORE/sim/build.sh	2026-11-22 07:51:11.663314853 +0000
++++ b/CORE/sim/build.sh	2026-11-22 07:51:36.031469538 +0000
+@@ -47,9 +47,17 @@
+   $R/mfp/mfp.v $R/mfp/mfp_hbit16.v $R/mfp/mfp_srff16.v $R/mfp/mfp_timer.v
+   $R/fdc1772/fdc1772.sv $R/fdc1772/floppy.v
+   $R/acia.v $R/acsi.v $R/dma.v $R/mste_ctrl.v $R/ym2149.sv $R/ste_joypad.v $R/stBlitter.sv"
++# TRX64U S3: ST_RT=<dir with st_rt.v st_mem.v st_ce.v> MIG=<mig_ui_model.v>: the real st_mem as a second Verilated model (Vst_rt)
++RT_CFLAGS=""; RT_LD=""
++if [ -n "${ST_RT:-}" ]; then
++  verilator --cc --no-assert -O3 --prefix Vst_rt --top-module st_rt -Wno-fatal -Wno-lint -Wno-style -Wno-WIDTH -Wno-TIMESCALEMOD -Wno-MULTIDRIVEN \
++    --Mdir obj_rt "$ST_RT/st_rt.v" "$ST_RT/st_mem.v" "$ST_RT/st_ce.v" "$MIG"
++  make -C obj_rt -f Vst_rt.mk Vst_rt__ALL.a > obj_rt.log 2>&1
++  RT_CFLAGS="-DST_RT -I$PWD/obj_rt"; RT_LD="$PWD/obj_rt/Vst_rt__ALL.a"
++fi
+ verilator --cc --exe --build -j 8 -O3 --no-assert --top-module tb_top $VFLAGS \
+   -Wno-fatal -Wno-lint -Wno-style -Wno-WIDTH -Wno-MULTIDRIVEN -Wno-UNOPTFLAT -Wno-LATCH -Wno-COMBDLY \
+   -Wno-INITIALDLY -Wno-TIMESCALEMOD -Wno-MULTITOP -Wno-BLKANDNBLK --timescale 1ns/1ns \
+-  -I$R/ikbd/hd63701 $FILES sim_stubs.v sdram_model.v st_mem_model.v tb_top.sv tb.cpp -o simst
++  -I$R/ikbd/hd63701 $FILES sim_stubs.v sdram_model.v st_mem_model.v tb_top.sv tb.cpp ${RT_CFLAGS:+-CFLAGS "$RT_CFLAGS" -LDFLAGS "$RT_LD"} -o simst
+ cp $R/fx68k/microrom.mem $R/fx68k/nanorom.mem $R/ikbd/rom/ikbd.mem obj_dir/
+ echo "Done: obj_dir/simst"
+diff -u a/CORE/sim/tb.cpp b/CORE/sim/tb.cpp
+--- a/CORE/sim/tb.cpp	2026-11-22 07:51:11.659933956 +0000
++++ b/CORE/sim/tb.cpp	2026-11-22 07:51:11.651988091 +0000
+@@ -10,6 +10,9 @@
+ static Vtb_top* top;
+ 
+ #include "realdrive.h"
++#ifdef ST_RT
++#include "st_rt_eng.h"
++#endif
+ 
+ static uint64_t ticks = 0;   // one tick = half a 96 MHz period
+ 
+@@ -28,6 +31,23 @@
+ static double rt = 0, debt = 0, max_debt = 0, nco_ratio = 1.0;
+ static int stall_p = 0, stall_min = 5, stall_max = 40, ikbd_free = 0, stall_pending = 0, prev_start = 0;
+ static uint64_t n_acc = 0, n_stall = 0, stall_cycles = 0;
++// TRX64U S3 (build with ST_RT=1, run with ST_RT=1): the memory is the real st_mem + st_ce + DDR2 model (Vst_rt, st_rt_eng.h) on a
++// base clock of 34 MHz; the S2 model st_mem_model stays as the shadow and is compared at every machine edge (lockstep). `rt` is
++// advanced by the engine only: nb base clocks of 6 * 32.083333 / 34 ticks each. IKBD runs on real time.
++static bool s3 = false;
++#ifdef ST_RT
++static StRt* rtE = nullptr;
++static uint16_t x_pend = 0, x_pend_rom = 0, x_cur = 0, x_cur_rom = 0;
++static uint64_t s3_mis = 0, s3_edges = 0, s3_base = 0, s3_maxwait = 0;
++static const double RT_TICKS_PER_BASE = 6.0 * 32.083333 / 34.0;
++static void adv_rt(int nb) {            // nb base clocks of real time pass; clk_2 follows on real time
++    for (int i = 0; i < nb; i++) {
++        rt += RT_TICKS_PER_BASE;
++        bool c2 = ((uint64_t)rt % 96) < 48;
++        if (top->clk_2 != c2) { top->clk_2 = c2; top->eval(); }
++    }
++}
++#endif
+ static uint32_t rng = 1;
+ static uint32_t rnd() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
+ static void stall_init() {
+@@ -38,9 +58,38 @@
+     if (getenv("NCO_BASE"))   nco_ratio = 32.083333 / atof(getenv("NCO_BASE"));
+     if (getenv("STALL_SEED")) rng = (uint32_t)strtoul(getenv("STALL_SEED"), nullptr, 0) | 1;
+     if (stall_max < stall_min) stall_max = stall_min;
++    if (getenv("ST_RT") && atoi(getenv("ST_RT"))) {
++#ifdef ST_RT
++        s3 = true; stall_p = 0; ikbd_free = 1; nco_ratio = 1.0;
++#else
++        fprintf(stderr, "FATAL: ST_RT=1 needs a build with ST_RT=1\n"); exit(1);
++#endif
++    }
+     printf("stall model: STALL=%d%% of accesses, %d..%d cycles, IKBD_FREE=%d, NCO base %.3f MHz\n", stall_p, stall_min, stall_max,
+            ikbd_free, 32.083333 / nco_ratio);
+ }
++#ifdef ST_RT
++// called right after every rising edge of clk_32 (also during the TOS download): one machine edge of the real-time engine
++static void s3_edge() {
++    // lockstep: the shadow (st_mem_model) changed its data 1/3 cycle after the edge A+2, the machine has had x_cur since
++    if (x_cur != top->m_dout_model || x_cur_rom != top->m_rom_dout_model) {
++        if (s3_mis < 8) printf("S3 lockstep MISMATCH at machine cycle %llu: st_mem dout %04x rom %04x, model dout %04x rom %04x\n",
++            (unsigned long long)(ticks / 6), x_cur, x_cur_rom, top->m_dout_model, top->m_rom_dout_model);
++        s3_mis++;
++    }
++    // what st_mem released at the edge that was just evaluated reaches the machine now (its flops have sampled the old data)
++    x_cur = x_pend; x_cur_rom = x_pend_rom;
++    top->x_sel = 1; top->x_dout = x_cur; top->x_rom_dout = x_cur_rom;
++    // one machine edge (N+1): the real-time engine gets the signals as they are now (after edge N) and runs until it grants N+1
++    if (!rtE) rtE = new StRt;
++    int nb = rtE->edge(top->m_en8, top->m_req, top->m_we, top->m_ds, top->m_addr, top->m_din, top->m_rom_oe, top->m_rom_addr);
++    s3_edges++; s3_base += nb; if ((uint64_t)nb > s3_maxwait) s3_maxwait = nb;
++    adv_rt(nb);
++    x_pend = rtE->dout; x_pend_rom = rtE->rom_dout;
++    static uint64_t brk = getenv("S3_BREAK") ? strtoull(getenv("S3_BREAK"), nullptr, 0) : 0;   // negative control: corrupt one word
++    if (brk && s3_edges == brk) { x_pend ^= 1; printf("S3 control: dout bit flipped at machine edge %llu\n", (unsigned long long)brk); }
++}
++#endif
+ static void tick() {
+     if (stall_pending && (ticks % 6) == 0) {   // the machine stands still, real time goes on
+         // only clk_2 can change while the machine stands still: evaluate at its edges only
+@@ -61,7 +110,8 @@
+     top->clk_2  = ((ikbd_free ? (uint64_t)rt : ticks) % 96) < 48;
+     top->eval();
+     ticks++;
+-    if (debt > 0 && nco_ratio < 1.0) { rt += nco_ratio; debt -= 1.0 - nco_ratio; if (debt < 0) debt = 0; }
++    if (s3) {}                                  // S3: rt is advanced by adv_rt()
++    else if (debt > 0 && nco_ratio < 1.0) { rt += nco_ratio; debt -= 1.0 - nco_ratio; if (debt < 0) debt = 0; }
+     else rt += 1.0;
+     if (top->mem_start && !prev_start) {
+         n_acc++;
+@@ -71,6 +121,9 @@
+         }
+     }
+     prev_start = top->mem_start;
++#ifdef ST_RT
++    if (s3 && (ticks % 6) == 1) s3_edge();
++#endif
+ }
+ static void cycle32() { for (int i = 0; i < 6; i++) tick(); }
+ 
+@@ -387,6 +440,21 @@
+     printf("stall model: %llu accesses, %llu stalled, %llu stall cycles, machine %llu / real %.0f ticks (%.2f%% slower), max lag %.1f us\n",
+            (unsigned long long)n_acc, (unsigned long long)n_stall, (unsigned long long)stall_cycles,
+            (unsigned long long)ticks, rt, 100.0 * (rt / (double)ticks - 1.0), max_debt / 6.0 / 32.083333);
++#ifdef ST_RT
++    if (s3 && rtE) {
++        auto* m = rtE->m;
++        double mt = (double)s3_edges;           // machine cycles
++        printf("S3 st_mem: %llu machine edges in %llu base clocks (34 MHz), %llu accesses, %llu misses, %llu prefetches, %llu writes\n",
++               (unsigned long long)s3_edges, (unsigned long long)s3_base, (unsigned long long)m->s_cycles, (unsigned long long)m->s_miss,
++               (unsigned long long)m->s_pf, (unsigned long long)m->s_writes);
++        printf("S3 stall: %llu accesses stalled, %llu base clocks blocked = %.2f %% of machine time (%.2f %% of real time), longest wait %llu base clk\n",
++               (unsigned long long)m->s_stalled, (unsigned long long)m->c_blocked, 100.0 * m->c_blocked / mt,
++               100.0 * m->c_blocked / (double)s3_base, (unsigned long long)s3_maxwait);
++        printf("S3 lag: largest %u machine clocks = %.1f us (S2 run d: 2600 us), ticks lost %u, st_viol %u, lockstep mismatches %llu\n",
++               (unsigned)m->c_lag_max, m->c_lag_max / 32.083333, (unsigned)m->c_lost, (unsigned)m->s_viol, (unsigned long long)s3_mis);
++        printf("S3 real time: machine %llu ticks / real %.0f ticks (%.2f %% slower)\n", (unsigned long long)ticks, rt, 100.0 * (rt / (double)ticks - 1.0));
++    }
++#endif
+     top->final();
+     delete top;
+     return 0;
+diff -u a/CORE/sim/tb_top.sv b/CORE/sim/tb_top.sv
+--- a/CORE/sim/tb_top.sv	2026-11-22 07:51:11.661567798 +0000
++++ b/CORE/sim/tb_top.sv	2026-11-22 07:51:11.654093234 +0000
+@@ -63,7 +63,14 @@
+   output  [7:0] dbg_acsi_din,
+   output [15:0] dbg_dma_mode,
+   output  [7:0] dbg_gpip,
+-  output        mem_start      // EXT_MEM: the memory model took an access (tb.cpp: stall model)
++  output        mem_start,     // EXT_MEM: the memory model took an access (tb.cpp: stall model)
++  // TRX64U S3: the machine's memory port for the real st_mem (Vst_rt, driven by tb.cpp) and the S2 model as the shadow
++  output        m_req, m_we, m_en8, m_rom_oe,
++  output  [1:0] m_ds,
++  output [23:0] m_addr, m_rom_addr,
++  output [15:0] m_din, m_dout_model, m_rom_dout_model,
++  input  [15:0] x_dout, x_rom_dout,
++  input         x_sel          // 1: the machine reads x_dout / x_rom_dout (st_mem), not the model
+ );
+   reg [15:0] acsi_irq_cnt = 0; reg acsi_irq_d; reg [7:0] acsi_din;
+   always @(posedge clk_32) begin
+@@ -222,8 +229,8 @@
+   );
+   atarist_m65 #(.BRAM_MEM(2)) dut (
+     .mem_clk_8_en(mem_clk_8_en), .mem_din(mem_din), .mem_addr(mem_addr), .mem_ds(mem_ds), .mem_req(mem_req),
+-    .mem_we(mem_we), .mem_dout(mem_dout), .mem_rom_oe(mem_rom_oe), .mem_rom_addr(mem_rom_addr),
+-    .mem_rom_dout(mem_rom_dout),
++    .mem_we(mem_we), .mem_dout(x_sel ? x_dout : mem_dout), .mem_rom_oe(mem_rom_oe), .mem_rom_addr(mem_rom_addr),
++    .mem_rom_dout(x_sel ? x_rom_dout : mem_rom_dout),
+ `elsif BRAM_MEM
+   // MEGA65 R3 variant: ST RAM, TOS and cartridge in block RAM (VFLAGS=-DBRAM_MEM ./build.sh)
+   assign mem_start = 1'b0;
+@@ -262,6 +269,13 @@
+     .dbg_fdc_idx(fdc_log_idx), .dbg_fdc_entry(fdc_log_entry), .dbg_fdc_count(fdc_log_count)
+   );
+ 
++`ifdef EXT_MEM
++  assign m_req = mem_req; assign m_we = mem_we; assign m_en8 = mem_clk_8_en; assign m_rom_oe = mem_rom_oe;
++  assign m_ds = mem_ds; assign m_addr = mem_addr; assign m_rom_addr = mem_rom_addr; assign m_din = mem_din;
++  assign m_dout_model = mem_dout; assign m_rom_dout_model = mem_rom_dout;
++`else
++  assign {m_req, m_we, m_en8, m_rom_oe, m_ds, m_addr, m_rom_addr, m_din, m_dout_model, m_rom_dout_model} = 0;
++`endif
+   sdram_model sdram (
+     .clk(sdram_clk), .cke(sdram_cke), .cs_n(sdram_cs_n), .ras_n(sdram_ras_n), .cas_n(sdram_cas_n), .we_n(sdram_we_n),
+     .ba(sdram_ba), .a(sdram_a), .dqml(sdram_dqml), .dqmh(sdram_dqmh), .dq(sdram_dq)
