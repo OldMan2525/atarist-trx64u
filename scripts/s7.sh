@@ -18,14 +18,16 @@ R=$PLAN/rtl
 S=$PLAN/sim/s7
 
 oss_env() {
-  if ! command -v iverilog >/dev/null 2>&1 || ! command -v verilator >/dev/null 2>&1; then
-    if [ -f ~/tools/oss-cad-suite/environment ]; then
-      # shellcheck disable=SC1091
-      source ~/tools/oss-cad-suite/environment
-    else
-      command -v iverilog >/dev/null 2>&1 || { echo "FATAL: no iverilog and no OSS CAD Suite (scripts/s0.sh setup)"; exit 1; }
-    fi
+  # the OSS CAD Suite's iverilog / verilator are newer than the system ones (Ubuntu's iverilog 11 cannot elaborate ps2.sv as it is): prefer it
+  if [ -f ~/tools/oss-cad-suite/environment ]; then
+    # shellcheck disable=SC1091
+    source ~/tools/oss-cad-suite/environment
   fi
+  command -v iverilog >/dev/null 2>&1 || { echo "FATAL: no iverilog (scripts/s0.sh setup installs the OSS CAD Suite)"; exit 1; }
+}
+
+ivc() {   # iverilog that stops on an error and shows it (the timescale notes are dropped)
+  if ! iverilog "$@" > "$OUT/ivc.log" 2>&1; then grep -v timescale "$OUT/ivc.log" | head -20; echo "FATAL: iverilog failed: $*"; exit 1; fi
 }
 
 JOBS=0
@@ -40,22 +42,25 @@ prep() {
   oss_env
   [ -f "$PS2SV" ] || { echo "FATAL: $PS2SV missing (MegaST upstream)"; exit 1; }
   mkdir -p "$OUT"
+  # a copy of ps2.sv with the two mouse_z flags declared before their first use (older iverilog needs it; the original stays as it is)
+  sed -e '/^reg *mouse_z_up;/d' -e '/^reg *mouse_z_down;/d' -e 's/^\(reg *mouse_z_up_d, mouse_z_down_d;\)/\1\nreg mouse_z_up;\nreg mouse_z_down;/' "$PS2SV" > "$OUT/ps2_copy.sv"
+  PS2C="$OUT/ps2_copy.sv"
 }
 
 build_all() {
-  iverilog -g2012 -Wall -o "$OUT/tb_keys"  "$S/tb_keys.v"  "$R/st_keys.v" "$R/st_joy.v" 2>&1 | grep -v timescale || true
-  iverilog -g2012 -P tb_mouse.AM=2047 -o "$OUT/tb_mouse"     "$S/tb_mouse.v" "$R/st_mouse.v" "$R/st_ikbd_ce.v" "$PS2SV" 2>&1 | grep -v timescale || true
-  iverilog -g2012 -P tb_mouse.AM=200  -o "$OUT/tb_mouse200"  "$S/tb_mouse.v" "$R/st_mouse.v" "$R/st_ikbd_ce.v" "$PS2SV" 2>&1 | grep -v timescale || true
-  iverilog -g2012 -Wall -o "$OUT/tb_audio"    "$S/tb_audio.v" "$R/st_audio.v" "$R/st_ce.v" 2>&1 | grep -v timescale || true
-  iverilog -g2012 -P tb_audio.DCSH=9 -o "$OUT/tb_audio_dc" "$S/tb_audio.v" "$R/st_audio.v" "$R/st_ce.v"
+  ivc -g2012 -Wall -o "$OUT/tb_keys"  "$S/tb_keys.v"  "$R/st_keys.v" "$R/st_joy.v"
+  ivc -g2012 -P tb_mouse.AM=2047 -o "$OUT/tb_mouse"     "$S/tb_mouse.v" "$R/st_mouse.v" "$R/st_ikbd_ce.v" "$PS2C"
+  ivc -g2012 -P tb_mouse.AM=200  -o "$OUT/tb_mouse200"  "$S/tb_mouse.v" "$R/st_mouse.v" "$R/st_ikbd_ce.v" "$PS2C"
+  ivc -g2012 -Wall -o "$OUT/tb_audio"    "$S/tb_audio.v" "$R/st_audio.v" "$R/st_ce.v"
+  ivc -g2012 -P tb_audio.DCSH=9 -o "$OUT/tb_audio_dc" "$S/tb_audio.v" "$R/st_audio.v" "$R/st_ce.v"
   # negative controls: a wrong table entry, a mouse that does not wait for the previous word, a flipped Y, a point sample instead of the box filter
   sed "s/6'd62: p = K_Q;/6'd62: p = K_W;/" "$R/st_keys.v" > "$OUT/ctl_keys.v"
-  iverilog -g2012 -o "$OUT/tb_keys_ctl" "$S/tb_keys.v" "$OUT/ctl_keys.v" "$R/st_joy.v"
+  ivc -g2012 -o "$OUT/tb_keys_ctl" "$S/tb_keys.v" "$OUT/ctl_keys.v" "$R/st_joy.v"
   sed "s/{n_big, 10'd0} + 18'd1024 + 18'd64/{1'b0, n_big, 9'd0}/" "$R/st_mouse.v" > "$OUT/ctl_mouse1.v"
   sed "s/wire signed \[8:0\] oy = c_q\[0\] ? cy : -cy;/wire signed [8:0] oy = c_q[0] ? -cy : cy;/" "$R/st_mouse.v" > "$OUT/ctl_mouse2.v"
-  iverilog -g2012 -P tb_mouse.AM=2047 -o "$OUT/tb_mouse_c1" "$S/tb_mouse.v" "$OUT/ctl_mouse1.v" "$R/st_ikbd_ce.v" "$PS2SV" 2>&1 | grep -v timescale || true
-  iverilog -g2012 -P tb_mouse.AM=2047 -o "$OUT/tb_mouse_c2" "$S/tb_mouse.v" "$OUT/ctl_mouse2.v" "$R/st_ikbd_ce.v" "$PS2SV" 2>&1 | grep -v timescale || true
-  iverilog -g2012 -P tb_audio.AVG=0 -o "$OUT/tb_audio_pt" "$S/tb_audio.v" "$R/st_audio.v" "$R/st_ce.v"
+  ivc -g2012 -P tb_mouse.AM=2047 -o "$OUT/tb_mouse_c1" "$S/tb_mouse.v" "$OUT/ctl_mouse1.v" "$R/st_ikbd_ce.v" "$PS2C"
+  ivc -g2012 -P tb_mouse.AM=2047 -o "$OUT/tb_mouse_c2" "$S/tb_mouse.v" "$OUT/ctl_mouse2.v" "$R/st_ikbd_ce.v" "$PS2C"
+  ivc -g2012 -P tb_audio.AVG=0 -o "$OUT/tb_audio_pt" "$S/tb_audio.v" "$R/st_audio.v" "$R/st_ce.v"
 }
 
 start_keys() {
@@ -117,7 +122,7 @@ stage_lint() {
 }
 
 case "${1:-}" in
-  bench) prep; rm -rf "$OUT"; mkdir -p "$OUT"; build_all; start_keys; start_mouse; start_audio; wait; summary "keys mouse audio" ;;
+  bench) rm -rf "$OUT"; prep; build_all; start_keys; start_mouse; start_audio; wait; summary "keys mouse audio" ;;
   keys)  prep; mkdir -p "$OUT"; build_all; start_keys; wait; summary "keys" ;;
   mouse) prep; mkdir -p "$OUT"; build_all; start_mouse; wait; summary "mouse" ;;
   audio) prep; mkdir -p "$OUT"; build_all; start_audio; wait; summary "audio" ;;
