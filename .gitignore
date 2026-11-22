@@ -1,0 +1,21 @@
+# ROMs, firmware and media: never committed
+*.img
+*.rom
+*.ROM
+*.tos
+*.st
+*.msa
+*.stx
+*.hd
+*.zip
+ikbd.mem
+ikbd.hex
+# sim output and builds
+*.ppm
+*.pbm
+s*_out*/
+*.log
+obj_dir/
+rtl_sim/
+build_*/
+s*_sheet.png

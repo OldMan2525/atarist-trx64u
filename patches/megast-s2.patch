@@ -1,0 +1,331 @@
+diff -ruN orig/CORE/sim/build.sh new/CORE/sim/build.sh
+--- orig/CORE/sim/build.sh	2026-11-22 01:26:30.528204782 +0000
++++ new/CORE/sim/build.sh	2026-11-22 01:27:42.348483509 +0000
+@@ -50,6 +50,6 @@
+ verilator --cc --exe --build -j 8 -O3 --no-assert --top-module tb_top $VFLAGS \
+   -Wno-fatal -Wno-lint -Wno-style -Wno-WIDTH -Wno-MULTIDRIVEN -Wno-UNOPTFLAT -Wno-LATCH -Wno-COMBDLY \
+   -Wno-INITIALDLY -Wno-TIMESCALEMOD -Wno-MULTITOP -Wno-BLKANDNBLK --timescale 1ns/1ns \
+-  -I$R/ikbd/hd63701 $FILES sim_stubs.v sdram_model.v tb_top.sv tb.cpp -o simst
++  -I$R/ikbd/hd63701 $FILES sim_stubs.v sdram_model.v st_mem_model.v tb_top.sv tb.cpp -o simst
+ cp $R/fx68k/microrom.mem $R/fx68k/nanorom.mem $R/ikbd/rom/ikbd.mem obj_dir/
+ echo "Done: obj_dir/simst"
+diff -ruN orig/CORE/sim/st_mem_model.v new/CORE/sim/st_mem_model.v
+--- orig/CORE/sim/st_mem_model.v	1970-01-01 00:00:00.000000000 +0000
++++ new/CORE/sim/st_mem_model.v	2026-11-22 01:27:02.316481129 +0000
+@@ -0,0 +1,100 @@
++// TRX64U S2: memory model for atarist_m65 #(.BRAM_MEM(2)) (VFLAGS=-DEXT_MEM ./build.sh)
++//
++// bram_m65.v with the same interface and the same timing (request taken at t = 0 of the 12 clk_96
++// cycles of the bus cycle, read data at t = 6), but with up to 4 MB of ST RAM. It runs on the GATED
++// clk_96 of the testbench: it is the reference memory as the machine sees it.
++//
++// The latency of a real memory (DDR2 through a cache) is modelled in tb.cpp, not here: for every
++// access that this model starts (start = 1 for one clk_96 cycle) tb.cpp may stop clk_32, clk_96 (and
++// clk_2 unless IKBD_FREE=1) for a random number of 32 MHz cycles before the read data is due. A
++// machine that is purely synchronous to its gated clocks cannot see this: the frames must be
++// identical to the run without stalls.
++//
++// Memory map (word addresses):
++//   ST RAM     4 MB     $000000 - $3FFFFF   (the machine limits it with cfg_mem)
++//   TOS        256 KB   $E00000 - $E3FFFF
++//   cartridge  128 KB   $FA0000 - $FBFFFF
++module st_mem_model (
++	input             clk_96,
++	input             clk_8_en,
++	input      [15:0] din,
++	output reg [15:0] dout,
++	input      [23:0] addr,
++	input       [1:0] ds,
++	input             req,
++	input             we,
++	input             rom_oe,
++	input      [23:0] rom_addr,
++	output reg [15:0] rom_dout,
++	output reg        start       // an access was taken at this t = 0 (for the stall model in tb.cpp)
++);
++
++localparam STATE_FIRST = 4'd0;
++localparam STATE_READ  = 4'd6;
++localparam STATE_LAST  = 4'd11;
++
++reg [3:0] t;
++reg clk_8_enD;
++always @(posedge clk_96) begin
++	clk_8_enD <= clk_8_en;
++	if (~clk_8_enD & clk_8_en) t <= 4'hA; else t <= t + 1'd1;
++	if (t == STATE_LAST) t <= STATE_FIRST;
++end
++
++function [1:0] region(input [23:0] a);   // 0 = none, 1 = RAM, 2 = TOS, 3 = cartridge
++	if (a[23:21] == 3'b000)                region = 2'd1;   // $000000-$3FFFFF
++	else if (a[23:17] == 7'b0111_000)      region = 2'd2;   // $E00000-$E3FFFF
++	else if (a[23:16] == 8'h7D)            region = 2'd3;   // $FA0000-$FBFFFF
++	else                                   region = 2'd0;
++endfunction
++
++reg  [1:0] sel;
++reg [20:0] idx;
++reg        wr, rd, rd_rom;
++reg  [1:0] wr_ds;
++reg [15:0] wr_data;
++reg [23:0] addr_latch;
++
++reg [15:0] ram  [0:2097151];
++reg [15:0] tos  [0:131071];
++reg [15:0] cart [0:65535];
++reg [15:0] q;
++
++always @(posedge clk_96) begin
++	start <= 1'b0;
++	if (t == STATE_FIRST) begin
++		wr <= 1'b0;
++		rd <= 1'b0;
++		if (req) begin
++			sel <= region(addr); idx <= addr[20:0];
++			wr <= we; rd <= ~we; rd_rom <= 1'b0;
++			wr_ds <= ds; wr_data <= din; addr_latch <= addr;
++			start <= 1'b1;
++		end else if (rom_oe && (addr_latch != rom_addr)) begin
++			sel <= region(rom_addr); idx <= rom_addr[20:0];
++			rd <= 1'b1; rd_rom <= 1'b1;
++			addr_latch <= rom_addr;
++			start <= 1'b1;
++		end
++	end
++
++	// t = 1: the access (registered read, like the block RAM)
++	if (t == 4'd1) begin
++		case (sel)
++			2'd1: begin
++				if (wr && wr_ds[1]) ram[idx][15:8] <= wr_data[15:8];
++				if (wr && wr_ds[0]) ram[idx][7:0]  <= wr_data[7:0];
++				q <= ram[idx];
++			end
++			2'd2: begin if (wr) tos[idx[16:0]] <= wr_data;  q <= tos[idx[16:0]];  end
++			2'd3: begin if (wr) cart[idx[15:0]] <= wr_data; q <= cart[idx[15:0]]; end
++			default: q <= 16'hFFFF;
++		endcase
++	end
++
++	if (t == STATE_READ && rd) begin
++		if (rd_rom) rom_dout <= q; else dout <= q;
++	end
++end
++
++endmodule
+diff -ruN orig/CORE/sim/tb.cpp new/CORE/sim/tb.cpp
+--- orig/CORE/sim/tb.cpp	2026-11-22 01:26:30.527384805 +0000
++++ new/CORE/sim/tb.cpp	2026-11-22 02:24:46.518615439 +0000
+@@ -16,14 +16,61 @@
+ // clk_96: toggles every tick; clk_32: every 3 ticks; clk_2: every 48 ticks (all rise at tick 0)
+ // Viking HDMI frame buffer (digital_pipeline.vhd): the words the core writes, sampled at the clk_96 edge
+ static std::vector<uint16_t> vfb(1280 * 1024 / 16);
++// TRX64U S2 stall model (build with VFLAGS=-DEXT_MEM): `ticks` is MACHINE time (the gated clocks),
++// `rt` real time. For every access that st_mem_model.v starts, with probability STALL percent, the
++// machine clocks clk_32 and clk_96 stop for a random STALL_MIN..STALL_MAX 32 MHz cycles at the next
++// clk_32 boundary (both low, both rise with the next tick), i.e. before the read data is due at t = 6.
++// clk_2 (IKBD) stops with them unless IKBD_FREE=1 (then it runs on real time, as planned for the
++// TRX64U). STALL_SEED: random seed. Without STALL (or STALL=0) rt == ticks: the S0 behaviour.
++// NCO_BASE=<MHz> (with IKBD_FREE=1): the TRX64U clocking. The machine clock is gated from a faster base
++// clock; after a stall the NCO lets every base tick through until the lost time is made up, so the
++// machine runs at NCO_BASE MHz then, and at exactly 32.084 MHz on average. Without NCO_BASE: no catch-up.
++static double rt = 0, debt = 0, max_debt = 0, nco_ratio = 1.0;
++static int stall_p = 0, stall_min = 5, stall_max = 40, ikbd_free = 0, stall_pending = 0, prev_start = 0;
++static uint64_t n_acc = 0, n_stall = 0, stall_cycles = 0;
++static uint32_t rng = 1;
++static uint32_t rnd() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
++static void stall_init() {
++    if (getenv("STALL"))      stall_p   = atoi(getenv("STALL"));
++    if (getenv("STALL_MIN"))  stall_min = atoi(getenv("STALL_MIN"));
++    if (getenv("STALL_MAX"))  stall_max = atoi(getenv("STALL_MAX"));
++    if (getenv("IKBD_FREE"))  ikbd_free = atoi(getenv("IKBD_FREE"));
++    if (getenv("NCO_BASE"))   nco_ratio = 32.083333 / atof(getenv("NCO_BASE"));
++    if (getenv("STALL_SEED")) rng = (uint32_t)strtoul(getenv("STALL_SEED"), nullptr, 0) | 1;
++    if (stall_max < stall_min) stall_max = stall_min;
++    printf("stall model: STALL=%d%% of accesses, %d..%d cycles, IKBD_FREE=%d, NCO base %.3f MHz\n", stall_p, stall_min, stall_max,
++           ikbd_free, 32.083333 / nco_ratio);
++}
+ static void tick() {
++    if (stall_pending && (ticks % 6) == 0) {   // the machine stands still, real time goes on
++        // only clk_2 can change while the machine stands still: evaluate at its edges only
++        for (int i = 0; i < 6 * stall_pending; i++) {
++            rt += 1.0;
++            bool c2 = ((uint64_t)rt % 96) < 48;
++            if (ikbd_free && top->clk_2 != c2) { top->clk_2 = c2; top->eval(); }
++        }
++        debt += 6.0 * stall_pending;
++        if (debt > max_debt) max_debt = debt;
++        stall_cycles += stall_pending;
++        stall_pending = 0;
++    }
+     if ((ticks % 2) == 0 && top->viking_fb_we && top->viking_fb_addr < vfb.size())
+         vfb[top->viking_fb_addr] = top->viking_fb_data;
+     top->clk_96 = (ticks % 2) == 0;
+     top->clk_32 = (ticks % 6) < 3;
+-    top->clk_2  = (ticks % 96) < 48;
++    top->clk_2  = ((ikbd_free ? (uint64_t)rt : ticks) % 96) < 48;
+     top->eval();
+     ticks++;
++    if (debt > 0 && nco_ratio < 1.0) { rt += nco_ratio; debt -= 1.0 - nco_ratio; if (debt < 0) debt = 0; }
++    else rt += 1.0;
++    if (top->mem_start && !prev_start) {
++        n_acc++;
++        if (stall_p > 0 && (int)(rnd() % 100) < stall_p) {
++            stall_pending = stall_min + (int)(rnd() % (uint32_t)(stall_max - stall_min + 1));
++            n_stall++;
++        }
++    }
++    prev_start = top->mem_start;
+ }
+ static void cycle32() { for (int i = 0; i < 6; i++) tick(); }
+ 
+@@ -87,6 +134,7 @@
+     printf("TOS image: %zu bytes, os_beg = %02x%02x%02x%02x\n", tos_len, tos[8], tos[9], tos[10], tos[11]);
+ 
+     top = new Vtb_top;
++    stall_init();
+     top->init = 1; top->reset_in = 1; top->cfg_ste = ste;
+     top->cfg_mem = getenv("MEM") ? atoi(getenv("MEM")) : 1;   // MEM=0..5: 512K, 1M, 2M, 4M, 8M, 14M
+     top->cfg_crop = getenv("CROP") != nullptr;   // CROP=1: only the graphics area is active
+@@ -336,6 +384,9 @@
+         fwrite(hd.data(), 1, hd.size(), h); fclose(h);
+         printf("hard disk image saved: %s\n", getenv("HD_OUT"));
+     }
++    printf("stall model: %llu accesses, %llu stalled, %llu stall cycles, machine %llu / real %.0f ticks (%.2f%% slower), max lag %.1f us\n",
++           (unsigned long long)n_acc, (unsigned long long)n_stall, (unsigned long long)stall_cycles,
++           (unsigned long long)ticks, rt, 100.0 * (rt / (double)ticks - 1.0), max_debt / 6.0 / 32.083333);
+     top->final();
+     delete top;
+     return 0;
+diff -ruN orig/CORE/sim/tb_top.sv new/CORE/sim/tb_top.sv
+--- orig/CORE/sim/tb_top.sv	2026-11-22 01:26:30.527150708 +0000
++++ new/CORE/sim/tb_top.sv	2026-11-22 01:27:14.742754325 +0000
+@@ -62,7 +62,8 @@
+   output [15:0] dbg_acsi_irq,
+   output  [7:0] dbg_acsi_din,
+   output [15:0] dbg_dma_mode,
+-  output  [7:0] dbg_gpip
++  output  [7:0] dbg_gpip,
++  output        mem_start      // EXT_MEM: the memory model took an access (tb.cpp: stall model)
+ );
+   reg [15:0] acsi_irq_cnt = 0; reg acsi_irq_d; reg [7:0] acsi_din;
+   always @(posedge clk_32) begin
+@@ -208,10 +209,27 @@
+   wire [15:0] fdc_log_count;
+   wire  [7:0] fdc_log_idx = fdc_log_count[7:0] - 8'd2;
+ 
+-`ifdef BRAM_MEM
++`ifdef EXT_MEM
++  // TRX64U S2: memory port outside, st_mem_model.v + stall model in tb.cpp (VFLAGS=-DEXT_MEM ./build.sh)
++  wire        mem_clk_8_en, mem_req, mem_we, mem_rom_oe;
++  wire [15:0] mem_din, mem_dout, mem_rom_dout;
++  wire [23:0] mem_addr, mem_rom_addr;
++  wire  [1:0] mem_ds;
++  st_mem_model st_mem (
++    .clk_96(clk_96), .clk_8_en(mem_clk_8_en), .din(mem_din), .dout(mem_dout), .addr(mem_addr), .ds(mem_ds),
++    .req(mem_req), .we(mem_we), .rom_oe(mem_rom_oe), .rom_addr(mem_rom_addr), .rom_dout(mem_rom_dout),
++    .start(mem_start)
++  );
++  atarist_m65 #(.BRAM_MEM(2)) dut (
++    .mem_clk_8_en(mem_clk_8_en), .mem_din(mem_din), .mem_addr(mem_addr), .mem_ds(mem_ds), .mem_req(mem_req),
++    .mem_we(mem_we), .mem_dout(mem_dout), .mem_rom_oe(mem_rom_oe), .mem_rom_addr(mem_rom_addr),
++    .mem_rom_dout(mem_rom_dout),
++`elsif BRAM_MEM
+   // MEGA65 R3 variant: ST RAM, TOS and cartridge in block RAM (VFLAGS=-DBRAM_MEM ./build.sh)
++  assign mem_start = 1'b0;
+   atarist_m65 #(.BRAM_MEM(1)) dut (
+ `else
++  assign mem_start = 1'b0;
+   atarist_m65 dut (
+ `endif
+     .clk_32(clk_32), .clk_96(clk_96), .clk_2(clk_2), .init(init), .reset_in(reset_in),
+diff -ruN orig/CORE/verilog/atarist_m65.sv new/CORE/verilog/atarist_m65.sv
+--- orig/CORE/verilog/atarist_m65.sv	2026-11-22 01:26:30.526952918 +0000
++++ new/CORE/verilog/atarist_m65.sv	2026-11-22 01:26:47.101143307 +0000
+@@ -40,6 +40,8 @@
+ #(
+ 	// 0: ST RAM and TOS in the SDRAM (MEGA65 R4/R5/R6, sdram_m65.v)
+ 	// 1: in the FPGA's block RAM (MEGA65 R3/R3A, bram_m65.v): 512 KB ST RAM, no Viking card
++	// 2: TRX64U: the memory port (bram_m65.v interface and timing) goes out through the mem_* ports,
++	//    ST RAM 512 KB - 4 MB (cfg_mem 0..3), no Viking card, no STEroids
+ 	parameter BRAM_MEM = 0
+ )
+ (
+@@ -194,7 +196,21 @@
+ 	// the command log of the real floppy controller (wd1772_m65.v): entry dbg_fdc_idx, commands logged
+ 	input       [7:0] dbg_fdc_idx,
+ 	output     [55:0] dbg_fdc_entry,
+-	output     [15:0] dbg_fdc_count
++	output     [15:0] dbg_fdc_count,
++
++	// TRX64U (BRAM_MEM = 2): the memory port, clk_96 domain, same interface and timing as bram_m65.v:
++	// a request is taken at t = 0 of the 12 clk_96 cycles of the bus cycle (t synchronized to
++	// mem_clk_8_en), the read data is expected at t = 6. Unused for BRAM_MEM = 0/1.
++	output            mem_clk_8_en,
++	output     [15:0] mem_din,
++	output     [23:0] mem_addr,
++	output      [1:0] mem_ds,
++	output            mem_req,
++	output            mem_we,
++	input      [15:0] mem_dout,
++	output            mem_rom_oe,
++	output     [23:0] mem_rom_addr,
++	input      [15:0] mem_rom_dout
+ );
+ 
+ wire UART_RXD = uart_rxd;
+@@ -355,7 +371,7 @@
+ 
+ // enable additional ste/megaste features
+ // MEGA65 R3 (block RAM): always 512 KB
+-wire [2:0] mem_size      = BRAM_MEM ? 3'd0 : cfg_mem;
++wire [2:0] mem_size      = (BRAM_MEM == 1) ? 3'd0 : (BRAM_MEM == 2) ? {1'b0, cfg_mem[1:0]} : cfg_mem;
+ wire       MEM512K       = (mem_size == 3'd0);
+ wire       MEM1M         = (mem_size == 3'd1);
+ wire       MEM2M         = (mem_size == 3'd2);
+@@ -1467,6 +1483,20 @@
+ 	assign sdram_ext_din = 16'h0000;
+ 	assign sdram_ext_ready = 1'b0;
+ 
++	if (BRAM_MEM == 2) begin : g_ext
++	// TRX64U: the memory is outside (st_mem.v), same interface as bram_m65
++	assign mem_clk_8_en    = mhz8_en1;
++	assign mem_din         = ram_data_in;
++	assign mem_addr        = { 1'b0, sdram_address };
++	assign mem_ds          = { sdram_uds, sdram_lds };
++	assign mem_req         = sdram_req;
++	assign mem_we          = sdram_we;
++	assign ram_data_out    = mem_dout;
++	assign ram_data_out64  = 64'd0;
++	assign mem_rom_oe      = ~rom_n;
++	assign mem_rom_addr    = { 1'b0, rom_a };
++	assign rom_data_out    = mem_rom_dout;
++	end else begin : g_bram_int
+ 	bram_m65 bram (
+ 		.clk_96        ( clk_96                   ),
+ 		.clk_8_en      ( mhz8_en1                 ),
+@@ -1485,6 +1515,7 @@
+ 		.rom_addr      ( { 1'b0, rom_a }          ),
+ 		.rom_dout      ( rom_data_out             )
+ 	);
++	end
+ end else begin : g_sdram
+ 	assign sdram_cke = 1'b1;
+ 
+@@ -1533,4 +1564,16 @@
+ end
+ endgenerate
+ 
++// TRX64U: the memory port is only used with BRAM_MEM = 2
++generate if (BRAM_MEM != 2) begin : g_no_ext
++	assign mem_clk_8_en = 1'b0;
++	assign mem_din      = 16'd0;
++	assign mem_addr     = 24'd0;
++	assign mem_ds       = 2'b00;
++	assign mem_req      = 1'b0;
++	assign mem_we       = 1'b0;
++	assign mem_rom_oe   = 1'b0;
++	assign mem_rom_addr = 24'd0;
++end endgenerate
++
+ endmodule
