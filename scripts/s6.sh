@@ -21,10 +21,13 @@ SIM=$PLAN/sim/s6/tb_st_pixw.v
 RTL="$PLAN/rtl/st_pixw.v $PLAN/rtl/st_font5x7.v"
 
 oss_env() {
-  if ! command -v iverilog >/dev/null 2>&1; then
-    [ -f ~/tools/oss-cad-suite/environment ] || { echo "FATAL: no iverilog and no OSS CAD Suite (scripts/s0.sh setup)"; exit 1; }
-    # shellcheck disable=SC1091
-    source ~/tools/oss-cad-suite/environment
+  if ! command -v iverilog >/dev/null 2>&1 || ! command -v verilator >/dev/null 2>&1; then
+    if [ -f ~/tools/oss-cad-suite/environment ]; then
+      # shellcheck disable=SC1091
+      source ~/tools/oss-cad-suite/environment
+    else
+      command -v iverilog >/dev/null 2>&1 || { echo "FATAL: no iverilog and no OSS CAD Suite (scripts/s0.sh setup)"; exit 1; }
+    fi
   fi
 }
 
