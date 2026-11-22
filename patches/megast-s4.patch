@@ -1,0 +1,289 @@
+diff -ruN -x obj_dir orig/CORE/AtariST_MiSTer/rtl/ikbd/hd63701/HD63701.v new/CORE/AtariST_MiSTer/rtl/ikbd/hd63701/HD63701.v
+--- orig/CORE/AtariST_MiSTer/rtl/ikbd/hd63701/HD63701.v	2026-11-22 09:46:52.168960935 +0000
++++ new/CORE/AtariST_MiSTer/rtl/ikbd/hd63701/HD63701.v	2026-11-22 09:48:50.810418235 +0000
+@@ -2,7 +2,7 @@
+     HD63701V0(Mode6) Compatible Processor Core
+               Written by Tsuyoshi HASEGAWA 2013-14
+ *******************************************************/
+-module HD63701V0_M6
++module HD63701V0_M6 #(parameter EXT_LOAD = 0)
+ (
+  input 	       CLKx2, // XTAL/EXTAL (200K~2.0MHz)
+ 
+@@ -21,7 +21,13 @@
+  output [7:0]  PO1, //       OUT
+ 
+  input [4:0]   PI2, // Port2 IN
+- output [7:0]  PO2  //       OUT
++ output [7:0]  PO2, //       OUT
++
++ // built-in ROM load port (EXT_LOAD = 1, see MCU_BIROM)
++ input 	       LD_CLK,
++ input 	       LD_WE,
++ input [11:0]  LD_A,
++ input [7:0]   LD_D
+ );
+ 
+ // map sci tx onto PO3 if transmitter is enabled
+@@ -38,7 +44,8 @@
+ // Built-In Instruction ROM  TODO: include mode (POI[7:5]) here
+ wire en_birom = (ADI[15:12]==4'b1111);			// $F000-$FFFF
+ wire [7:0] biromd;
+-MCU_BIROM irom( CLKx2, ADI[11:0], biromd );
++MCU_BIROM #(.EXT_LOAD(EXT_LOAD)) irom( .CLK(CLKx2), .AD(ADI[11:0]), .DO(biromd),
++				 .LD_CLK(LD_CLK), .LD_WE(LD_WE), .LD_A(LD_A), .LD_D(LD_D) );
+ 
+ 
+ // Built-In WorkRAM
+diff -ruN -x obj_dir orig/CORE/AtariST_MiSTer/rtl/ikbd/ikbd.sv new/CORE/AtariST_MiSTer/rtl/ikbd/ikbd.sv
+--- orig/CORE/AtariST_MiSTer/rtl/ikbd/ikbd.sv	2026-11-22 09:46:52.168960935 +0000
++++ new/CORE/AtariST_MiSTer/rtl/ikbd/ikbd.sv	2026-11-22 09:48:50.810546637 +0000
+@@ -4,7 +4,7 @@
+ // Atari ST ikbd/keyboard implementation
+ //
+ 
+-module ikbd (
++module ikbd #(parameter EXT_LOAD = 0) (
+ 	// 2MHz clock (equals 4Mhz on a real 6301) and system reset
+ 	input        clk,
+ 	input        res,
+@@ -27,7 +27,13 @@
+ 	// digital joystick with one fire button (FRLDU)
+ 	input  [4:0] joystick1,  // regular joystick
+ 	input  [5:0] joystick0,  // joystick that can replace mouse
+-	output       joy_port_toggle // signal to toggle between normal and STe joy ports
++	output       joy_port_toggle, // signal to toggle between normal and STe joy ports
++
++	// TRX64U: write port of the 4 KB firmware ROM (EXT_LOAD = 1), own clock; unused (tie 0) otherwise
++	input        ld_clk,
++	input        ld_we,
++	input [11:0] ld_a,
++	input  [7:0] ld_d
+ );
+ 
+ wire [7:0] matrix[14:0];   
+@@ -85,7 +91,7 @@
+ // caps lock led is on P30, but isn't implemented in IKBD ROM
+ assign caps_lock = po3[0];   
+ 
+-HD63701V0_M6 HD63701V0_M6
++HD63701V0_M6 #(.EXT_LOAD(EXT_LOAD)) HD63701V0_M6
+ (
+ 	.CLKx2(clk),
+ 	.RST(res),
+@@ -103,7 +109,12 @@
+ 	.PI2({po2[4], rx, ~fire_buttons, po2[0]}),
+ 	.PI4(pi4),
+ 	.PO1(),
+-	.PO2(po2)
++	.PO2(po2),
++
++	.LD_CLK(ld_clk),
++	.LD_WE(ld_we),
++	.LD_A(ld_a),
++	.LD_D(ld_d)
+ );
+ 
+ // MEGA65: merge the PS/2 matrix with the external (MEGA65 keyboard) matrix
+diff -ruN -x obj_dir orig/CORE/AtariST_MiSTer/rtl/ikbd/rom/MCU_BIROM.v new/CORE/AtariST_MiSTer/rtl/ikbd/rom/MCU_BIROM.v
+--- orig/CORE/AtariST_MiSTer/rtl/ikbd/rom/MCU_BIROM.v	2026-11-22 09:46:52.170124911 +0000
++++ new/CORE/AtariST_MiSTer/rtl/ikbd/rom/MCU_BIROM.v	2026-11-22 09:48:50.809373064 +0000
+@@ -1,20 +1,32 @@
+ // altera message_off 10030
+ 
+-module MCU_BIROM
++// EXT_LOAD = 0: upstream behaviour, the 4 KB array is initialised from ikbd.hex / ikbd.mem.
++// EXT_LOAD = 1 (TRX64U): no initial contents; the array is written through LD_* (own clock LD_CLK, so the
++//   loader can run in another clock domain; a simple dual-port BRAM with two clocks). The CPU must be held
++//   in reset until the load is finished.
++module MCU_BIROM #(parameter EXT_LOAD = 0)
+   (
+    input 	CLK,
+    input [11:0] AD,
+-   output reg [7:0] DO
++   output reg [7:0] DO,
++   input 	LD_CLK,
++   input 	LD_WE,
++   input [11:0] LD_A,
++   input [7:0] 	LD_D
+    );
+    
+    reg [7:0] 	rom[0:4095];
+-   initial begin
++   generate if (EXT_LOAD == 0) begin : g_init
++      initial begin
+ `ifdef VERILATOR
+-      $readmemh ("../rom/ikbd.hex", rom, 0);
++	 $readmemh ("../rom/ikbd.hex", rom, 0);
+ `else
+-      $readmemh ("ikbd.mem", rom, 0);      // MEGA65: ikbd.mem is part of the Vivado project
++	 $readmemh ("ikbd.mem", rom, 0);      // MEGA65: ikbd.mem is part of the Vivado project
+ `endif
+-   end
++      end
++   end else begin : g_ld
++      always @(posedge LD_CLK) if (LD_WE) rom[LD_A] <= LD_D;
++   end endgenerate
+    
+    always @(posedge CLK) begin
+       DO <= rom[AD];
+diff -ruN -x obj_dir orig/CORE/sim/build.sh new/CORE/sim/build.sh
+--- orig/CORE/sim/build.sh	2026-11-22 09:47:41.716056452 +0000
++++ new/CORE/sim/build.sh	2026-11-22 09:50:35.485827805 +0000
+@@ -50,6 +50,6 @@
+ verilator --cc --exe --build -j 8 -O3 --no-assert --top-module tb_top $VFLAGS \
+   -Wno-fatal -Wno-lint -Wno-style -Wno-WIDTH -Wno-MULTIDRIVEN -Wno-UNOPTFLAT -Wno-LATCH -Wno-COMBDLY \
+   -Wno-INITIALDLY -Wno-TIMESCALEMOD -Wno-MULTITOP -Wno-BLKANDNBLK --timescale 1ns/1ns \
+-  -I$R/ikbd/hd63701 $FILES sim_stubs.v sdram_model.v st_mem_model.v tb_top.sv tb.cpp -o simst
++  -I$R/ikbd/hd63701 $FILES sim_stubs.v sdram_model.v st_mem_model.v ikbd_rom_ld.v ikbd_ld_sys.v tb_top.sv tb.cpp -o simst
+ cp $R/fx68k/microrom.mem $R/fx68k/nanorom.mem $R/ikbd/rom/ikbd.mem obj_dir/
+ echo "Done: obj_dir/simst"
+diff -ruN -x obj_dir orig/CORE/sim/ikbd_ld_sys.v new/CORE/sim/ikbd_ld_sys.v
+--- orig/CORE/sim/ikbd_ld_sys.v	1970-01-01 00:00:00.000000000 +0000
++++ new/CORE/sim/ikbd_ld_sys.v	2026-11-22 09:50:35.469361319 +0000
+@@ -0,0 +1,43 @@
++// S4 sim: the IKBD ROM loader (ikbd_rom_ld) with a model of the DDR2 window that holds the firmware image.
++// The image comes from ikbd.hex (the same file the upstream sim reads into MCU_BIROM), so a run with this loader
++// must behave exactly like a run without it. Clock = clk_96 here (ui_clk in the real core).
++module ikbd_ld_sys (
++    input  wire        clk,
++    input  wire        rst,
++    output wire        hold,
++    output wire        ld_we,
++    output wire [11:0] ld_a,
++    output wire  [7:0] ld_d
++);
++    localparam [26:0] BASE = 27'h0A30000;
++    reg [7:0] img [0:4095];
++    initial $readmemh("../rom/ikbd.hex", img, 0);
++
++    wire [26:0] c_addr; wire [2:0] c_cmd; wire c_en; reg c_rdy = 0; reg [127:0] c_rd_data = 0; reg c_rd_valid = 0;
++    wire busy, done, err_blank, err_to; wire [15:0] sum;
++    ikbd_rom_ld #(.IKBD_BASE(BASE)) ld (.ui_clk(clk), .ui_rst(rst), .go(1'b0), .st_idle(1'b1), .busy(busy), .hold(hold),
++        .done(done), .err_blank(err_blank), .err_to(err_to), .sum(sum),
++        .c_addr(c_addr), .c_cmd(c_cmd), .c_en(c_en), .c_rdy(c_rdy), .c_rd_data(c_rd_data), .c_rd_valid(c_rd_valid),
++        .ld_we(ld_we), .ld_a(ld_a), .ld_d(ld_d));
++
++    integer j, pend = 0; reg [26:0] pa; reg [3:0] ph = 0;
++    always @(posedge clk) begin
++        ph <= ph + 1'b1;
++        c_rdy <= ph[0];                       // ready every other clock
++        c_rd_valid <= 1'b0;
++        if (c_en && c_rdy && pend == 0) begin pa <= c_addr; pend <= 4; end
++        else if (pend != 0) begin
++            pend <= pend - 1;
++            if (pend == 1) begin
++                for (j = 0; j < 16; j = j + 1) c_rd_data[8*j +: 8] <= img[((pa - BASE) >> 3) * 16 + j];
++                c_rd_valid <= 1'b1;
++            end
++        end
++    end
++    reg done_d = 0;
++    always @(posedge clk) begin
++        done_d <= done;
++        if (done & ~done_d) $display("S4 ikbd_rom_ld: loaded 4096 bytes, sum %h", sum);
++        if ((err_blank | err_to) & ~rst) $display("S4 ikbd_rom_ld: ERROR blank=%b timeout=%b", err_blank, err_to);
++    end
++endmodule
+diff -ruN -x obj_dir orig/CORE/sim/tb_top.sv new/CORE/sim/tb_top.sv
+--- orig/CORE/sim/tb_top.sv	2026-11-22 09:47:41.716382405 +0000
++++ new/CORE/sim/tb_top.sv	2026-11-22 09:50:35.485235147 +0000
+@@ -209,6 +209,16 @@
+   wire [15:0] fdc_log_count;
+   wire  [7:0] fdc_log_idx = fdc_log_count[7:0] - 8'd2;
+ 
++`ifdef IKBD_EXT
++  // TRX64U S4: the IKBD firmware arrives through ikbd_rom_ld from a model of the DDR2 window (IKBD_EXT_LOAD = 1);
++  // the CPU is held in reset until it is done. Without IKBD_EXT: upstream behaviour (ROM initialised from ikbd.hex).
++  localparam IKBD_X = 1;
++  wire ld_hold, ld_we; wire [11:0] ld_a; wire [7:0] ld_d;
++  ikbd_ld_sys ldsys (.clk(clk_96), .rst(init), .hold(ld_hold), .ld_we(ld_we), .ld_a(ld_a), .ld_d(ld_d));
++`else
++  localparam IKBD_X = 0;
++  wire ld_hold = 1'b0, ld_we = 1'b0; wire [11:0] ld_a = 12'd0; wire [7:0] ld_d = 8'd0;
++`endif
+ `ifdef EXT_MEM
+   // TRX64U S2: memory port outside, st_mem_model.v + stall model in tb.cpp (VFLAGS=-DEXT_MEM ./build.sh)
+   wire        mem_clk_8_en, mem_req, mem_we, mem_rom_oe;
+@@ -220,7 +230,7 @@
+     .req(mem_req), .we(mem_we), .rom_oe(mem_rom_oe), .rom_addr(mem_rom_addr), .rom_dout(mem_rom_dout),
+     .start(mem_start)
+   );
+-  atarist_m65 #(.BRAM_MEM(2)) dut (
++  atarist_m65 #(.BRAM_MEM(2), .IKBD_EXT_LOAD(IKBD_X)) dut (
+     .mem_clk_8_en(mem_clk_8_en), .mem_din(mem_din), .mem_addr(mem_addr), .mem_ds(mem_ds), .mem_req(mem_req),
+     .mem_we(mem_we), .mem_dout(mem_dout), .mem_rom_oe(mem_rom_oe), .mem_rom_addr(mem_rom_addr),
+     .mem_rom_dout(mem_rom_dout),
+@@ -233,6 +243,7 @@
+   atarist_m65 dut (
+ `endif
+     .clk_32(clk_32), .clk_96(clk_96), .clk_2(clk_2), .init(init), .reset_in(reset_in),
++    .ikbd_ld_clk(clk_96), .ikbd_ld_we(ld_we), .ikbd_ld_a(ld_a), .ikbd_ld_d(ld_d), .ikbd_hold(ld_hold),
+     .cfg_mem(cfg_mem), .cfg_ste(cfg_ste), .cfg_mste(cfg_mste), .cfg_blitter(1'b0), .cfg_mono(cfg_mono),
+     .cfg_psg_stereo(1'b0), .cfg_narrow_brd(~cfg_full_brd), .cfg_mde60(cfg_mde60), .cfg_fdc_wp(2'b00),
+     .cfg_viking(cfg_viking), .cfg_ste_pads(1'b0), .cfg_cubase(1'b0), .cfg_crop(cfg_crop),
+diff -ruN -x obj_dir orig/CORE/verilog/atarist_m65.sv new/CORE/verilog/atarist_m65.sv
+--- orig/CORE/verilog/atarist_m65.sv	2026-11-22 09:47:41.716499369 +0000
++++ new/CORE/verilog/atarist_m65.sv	2026-11-22 09:48:59.951332183 +0000
+@@ -42,12 +42,21 @@
+ 	// 1: in the FPGA's block RAM (MEGA65 R3/R3A, bram_m65.v): 512 KB ST RAM, no Viking card
+ 	// 2: TRX64U: the memory port (bram_m65.v interface and timing) goes out through the mem_* ports,
+ 	//    ST RAM 512 KB - 4 MB (cfg_mem 0..3), no Viking card, no STEroids
+-	parameter BRAM_MEM = 0
++	parameter BRAM_MEM = 0,
++	// 0: the IKBD firmware ROM is initialised from ikbd.mem (upstream); the ikbd_ld_* / ikbd_hold ports are unused
++	// 1: TRX64U: the firmware is written through ikbd_ld_* (own clock) while ikbd_hold = 1; the IKBD stays in reset
++	//    until ikbd_hold has been 0 for two clk_2 cycles (ikbd_hold may come from any clock domain)
++	parameter IKBD_EXT_LOAD = 0
+ )
+ (
+ 	input         clk_32,          // 32.08 MHz system clock
+ 	input         clk_96,          // 96.25 MHz SDRAM clock (phase aligned to clk_32)
+ 	input         clk_2,           // 2.005 MHz IKBD clock  (phase aligned to clk_32)
++	input         ikbd_ld_clk,     // IKBD ROM load port (IKBD_EXT_LOAD = 1)
++	input         ikbd_ld_we,
++	input  [11:0] ikbd_ld_a,
++	input   [7:0] ikbd_ld_d,
++	input         ikbd_hold,       // 1 while the ROM is being loaded (or could not be): IKBD in reset
+ 	input         init,            // high while the clocks are not stable (power-on reset)
+ 	input         reset_in,        // soft reset (clk_32 domain)
+ 
+@@ -412,8 +421,14 @@
+ reg peripheral_reset;
+ always @(posedge clk_32) peripheral_reset <= reset | ~cpu_reset_n_o;
+ 
++// IKBD_EXT_LOAD: ikbd_hold comes from the loader's clock domain, two flops into clk_2 (a level that lasts
++// milliseconds, so no handshake). Upstream (IKBD_EXT_LOAD = 0): constant 0, the logic is unchanged.
++reg [1:0] ikbd_hold_s = 2'b11;
++always @(posedge clk_2) ikbd_hold_s <= {ikbd_hold_s[0], ikbd_hold};
++wire ikbd_hold_2 = (IKBD_EXT_LOAD != 0) ? ikbd_hold_s[1] : 1'b0;
++
+ reg ikbd_reset;
+-always @(posedge clk_2) ikbd_reset <= reset | ~cpu_reset_n_o;
++always @(posedge clk_2) ikbd_reset <= reset | ~cpu_reset_n_o | ikbd_hold_2;
+ 
+ // MCU signals
+ wire        mhz4, mhz4_en, clk16;
+@@ -882,7 +897,7 @@
+ 	ps2_mouse_2  <= ps2_mouse;
+ end
+ 
+-ikbd ikbd (
++ikbd #(.EXT_LOAD(IKBD_EXT_LOAD)) ikbd (
+ 	.clk(clk_2),
+ 	.res(ikbd_reset),
+ 
+@@ -896,7 +911,12 @@
+ 	.caps_lock(),
+ 	.joystick0(joy_port_ste ? 6'd0 : joy_mouse_2),
+ 	.joystick1(joy_port_ste ? 5'd0 : joy_stick_2),
+-	.joy_port_toggle()
++	.joy_port_toggle(),
++
++	.ld_clk(ikbd_ld_clk),
++	.ld_we(ikbd_ld_we),
++	.ld_a(ikbd_ld_a),
++	.ld_d(ikbd_ld_d)
+ );
+ 
+ // MEGA65: the STe joypad ports are selected in the on-screen-menu (MiSTer: F11)
