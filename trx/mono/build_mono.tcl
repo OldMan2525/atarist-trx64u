@@ -108,6 +108,7 @@ read_xdc $hd/pins.xdc
 read_xdc $hd/gtp_pins.xdc
 read_xdc $hd/usb_pins.xdc
 if {[info exists ::env(TRX_NOXDC)] && $::env(TRX_NOXDC) ne ""} { puts "=== S9 EXPERIMENT: st_timing.xdc not read" } else { read_xdc ../cores/atarist/mono/st_timing.xdc }
+if {[info exists ::env(TRX_PRE)] && $::env(TRX_PRE) ne ""} { puts "=== S9 EXPERIMENT: $::env(TRX_PRE)"; eval $::env(TRX_PRE) }
 set st_xtra {}
 if {[info exists ::env(TRX_SYNTH_EXTRA)] && $::env(TRX_SYNTH_EXTRA) ne ""} { set st_xtra $::env(TRX_SYNTH_EXTRA); puts "=== S9 EXPERIMENT: synth_design extra args: $st_xtra" }
 

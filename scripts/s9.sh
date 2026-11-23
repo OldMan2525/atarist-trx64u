@@ -110,20 +110,21 @@ run_build() {   # run_build <build.sh args...>; env: CNAME (container name), TMO
   local cn=${CNAME:-st-mono} e=()
   [ -z "${TRX_NOXDC:-}" ] || e+=(-e TRX_NOXDC="$TRX_NOXDC")
   [ -z "${TRX_SYNTH_EXTRA:-}" ] || e+=(-e TRX_SYNTH_EXTRA="$TRX_SYNTH_EXTRA")
-  docker run --rm --shm-size=8g --name "$cn" ${e[@]+"${e[@]}"} -v "$TRX":/src -w /src vivado-env:2024.1 nice -n 15 timeout "${TMO:-3h}" cores/atarist/mono/build.sh "$@" 2>&1 | tee "$OUT/build_${cn}.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|CRITICAL WARNING: \[(Synth|Vivado)|no bitstream|readmem" | cut -c1-200 || true
+  [ -z "${TRX_PRE:-}" ] || e+=(-e TRX_PRE="$TRX_PRE")
+  docker run --rm --shm-size=8g --name "$cn" ${e[@]+"${e[@]}"} -v "$TRX":/src -w /src vivado-env:2024.1 nice -n 15 timeout "${TMO:-3h}" "${BSCRIPT:-cores/atarist/mono/build.sh}" "$@" 2>&1 | tee "$OUT/build_${cn}.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|CRITICAL WARNING: \[(Synth|Vivado)|no bitstream|readmem" | cut -c1-200 || true
 }
 
-# S9 diagnosis of the hang after synth_design: two variants side by side (each stopped after 20 min), no routing
+# S9 diagnosis of the hang after synth_design: variants side by side (each stopped after 20 min), no routing
+#   c = thread limits 1 (set_param), d = control: the Amiga 1200 mono build, --stop synth, same container setup
 stage_exp() {
   cd "$TRX"; command -v docker >/dev/null || fatal "no docker"
   prep_src
-  ( SKIP_SRC=1 CNAME=st-expa TMO=20m TRX_NOXDC=1 run_build --build-dir build_exp_a --stop synth > "$OUT/exp_a.txt" 2>&1 ) &
-  ( SKIP_SRC=1 CNAME=st-expb TMO=20m TRX_SYNTH_EXTRA="-max_threads 1" run_build --build-dir build_exp_b --stop synth > "$OUT/exp_b.txt" 2>&1 ) &
+  ( SKIP_SRC=1 CNAME=st-expc TMO=20m TRX_PRE="set_param general.maxThreads 1; set_param synth.maxThreads 1" run_build --build-dir build_exp_c --stop synth > "$OUT/exp_c.txt" 2>&1 ) &
+  ( SKIP_SRC=1 CNAME=st-expd TMO=20m BSCRIPT=cores/amiga1200/mono/build.sh run_build --build-dir build_exp_d --stop synth > "$OUT/exp_d.txt" 2>&1 ) &
   wait
   local v
-  for v in a b; do
+  for v in c d; do
     if [ -f "host/build_exp_$v/utilization_hier_synth.rpt" ]; then echo "exp $v: synth completed, report written"; else echo "exp $v: NO report (hung or failed); last log line: $(tail -1 "host/build_exp_$v/vivado.log" | cut -c1-120)"; fi
-    grep -E "EXPERIMENT|synth_design returned|synth.dcp written|ERROR" "host/build_exp_$v/vivado.log" | head -4 | cut -c1-160 || true
   done
 }
 
