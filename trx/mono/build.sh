@@ -46,8 +46,14 @@ rm -rf "${b:?}"; mkdir -p "$b"
 # and the copy's $readmem paths (fx68k microcode) point at the copy, because Vivado runs in host/.
 S="$ROOT/cores/$CORE/rtl"
 [ -d "$S/src" ] && [ -f "$S/megast-trx.patch" ] || { echo "FATAL: $S/src or megast-trx.patch missing (S1 vendor, S9 prep)" >&2; exit 1; }
-cp -r "$S/src" "$b/st_src"
-( cd "$b/st_src" && patch -p2 --forward --quiet < "$S/megast-trx.patch" ) || { echo "FATAL: megast-trx.patch does not apply to rtl/src" >&2; exit 1; }
+# The vivado-env image has no `patch`: scripts/s9.sh makes the patched copy on the host (host/st_src_patched, not tracked) and the build
+# uses it; without it (a host with patch) the build patches the copy itself.
+if [ -d "$ROOT/host/st_src_patched" ]; then
+  cp -r "$ROOT/host/st_src_patched" "$b/st_src"
+else
+  cp -r "$S/src" "$b/st_src"
+  ( cd "$b/st_src" && patch -p2 --forward --quiet < "$S/megast-trx.patch" ) || { echo "FATAL: megast-trx.patch does not apply to rtl/src" >&2; exit 1; }
+fi
 if find "$b/st_src" -name '*.orig' -o -name '*.rej' | grep -q .; then echo "FATAL: patch left .orig/.rej files" >&2; exit 1; fi
 for f in $(grep -rlE '\$readmem[bh]' "$b/st_src" --include='*.v' --include='*.sv'); do
   sed -i -E "s#([$]readmem[bh] *\( *\")((microrom|nanorom)\.mem\")#\1$b/st_src/AtariST_MiSTer/rtl/fx68k/\2#" "$f"
