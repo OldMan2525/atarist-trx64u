@@ -1,0 +1,13 @@
+diff -ruN orig/CORE/verilog/atarist_m65.sv new/CORE/verilog/atarist_m65.sv
+--- orig/CORE/verilog/atarist_m65.sv	2026-11-23 03:35:54.820291066 +0000
++++ new/CORE/verilog/atarist_m65.sv	2026-11-23 03:35:54.832626937 +0000
+@@ -1446,7 +1446,8 @@
+ 		dio_data_in_strobe_uioD <= dio_strobe;
+ 		if (dio_strobe ^ dio_data_in_strobe_uioD) data_wr <= 1'b1;
+ 	end
+-	if (dio_download) tos192k <= tos192k_in;
++	// TRX64U (BRAM_MEM = 2): there is no TOS download through dio_*, tos192k_in is the application's setting and is followed at all times
++	if (dio_download || BRAM_MEM == 2) tos192k <= tos192k_in;
+ end
+ 
+ // ----------------- RAM address --------------

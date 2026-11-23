@@ -108,6 +108,7 @@ module st_mem #(
     output reg  [15:0] rom_dout = 16'd0,
     output wire        take_o,                    // a request / ROM fetch is taken at this base edge (for benches)
     output wire        quiet,                     // nothing under way (Freeze)
+    output wire        ui_idle,                   // ui_clk: the DDR2 side is idle (S9: ikbd_rom_ld's st_idle)
     // DDR2 real-time port (ui_clk)
     input  wire        ui_clk,
     input  wire        ui_rst,
@@ -433,6 +434,7 @@ module st_mem #(
     reg         fill_tgl = 1'b0;
     assign fill_done_tgl = fill_tgl;
     assign u_idle = (us == U_IDLE) & cf_empty & ~c_en & ~c_wdf_wren & ~cf_rd;
+    assign ui_idle = u_idle;
 
     // DDR2 line -> ST words: word w = {byte 2w, byte 2w+1}
     function [127:0] swap_line(input [127:0] x);

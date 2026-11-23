@@ -1,0 +1,16 @@
+# The Atari ST / STe as a LARGE core (PLAN.md S9): MegaST's atarist_m65 (fx68k 68000, GST MCU/shifter, MFP, YM2149, fdc1772, Blitter, HD6301 IKBD)
+# in the flat full-bitstream flow of cores/amiga1200/mono (host and core in ONE design, no partition, started by the host as a .cfw).
+# NOT read by the pipeline (as the Amiga's: tools/core_toml.py lists, sources and the stages read cores/<id>/core.toml only; --check validates
+# this file, and get/env read it when TRX_CORE_DESC names it, which cores/atarist/mono/build.sh does).
+id           = "atarist"
+name         = "Atari ST/STe (MegaST, 68000)"
+version      = "0.1.0"
+contract     = 2
+app          = "blueprint"     # the generic core application; the ST is a record in coreapp/cores/atarist.cc (S10)
+delivery     = "cfw"
+order        = 90              # S13 settles it with the maintainer
+experimental = true
+mono_env     = ["TRX_FEATURES=jtag", "TRX_DEFS=NO_C64VIDEO"]   # as the A1200: no VIC path, no C64 text in hdmi_out; Ethernet stays
+sources      = ["cores/atarist", ":(exclude)cores/atarist/mono/host"]
+top          = "cores/atarist/rtl/layer2_atarist.v"
+roms         = ["TOS", "IKBD ROM"]   # names only: the images live on the stick, never in the tree
