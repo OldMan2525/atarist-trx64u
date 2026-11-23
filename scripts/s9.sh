@@ -34,6 +34,7 @@ stage_prep() {
   fi
   [ -d "$D/rtl/src" ] || fatal "$D/rtl/src missing: run scripts/s1_vendor.sh vendor"
   grep -qx 'host/build_mono_atarist/' .git/info/exclude 2>/dev/null || echo 'host/build_mono_atarist/' >> .git/info/exclude
+  grep -qx 'host/build_exp_*/' .git/info/exclude 2>/dev/null || echo 'host/build_exp_*/' >> .git/info/exclude
   # the ST's own RTL
   local f
   for f in $OWN; do [ -f "$PLAN/rtl/$f.v" ] || fatal "$PLAN/rtl/$f.v missing (git pull in $PLAN)"; cp -p "$PLAN/rtl/$f.v" "$D/rtl/$f.v"; done
