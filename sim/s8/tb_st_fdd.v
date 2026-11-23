@@ -110,6 +110,9 @@ module tb_st_fdd;
     wire [3:0]  st_geo;
     wire [31:0] st_size;
 
+    reg       b_ready = 1'b0;
+    reg b_ready_prev = 1'b0;
+    always @(posedge ui_clk) b_ready_prev <= b_ready;
     st_fdd #(.WIN_W(WIN_W), .SLOT_W(SLOT_W), .STRIDE_W(STRIDE_W)) dut (
         .clk(clk), .rst(rst), .m_edge(m_edge), .flush(flush),
         .img_mounted(img_mounted), .img_size(img_size), .img_wp(img_wp),
@@ -123,7 +126,6 @@ module tb_st_fdd;
     // ------------------------------------------------------------------ DDR2 e_ port model: two slots of 1 MiB, 16-byte bursts
     reg [7:0] mem [0:2097151];
     reg [7:0] refimg [0:2097151];                       // what the slots should hold (the disks' contents)
-    reg       b_ready = 1'b0;
     integer   zi;
     initial for (zi = 0; zi < 2097152; zi = zi + 1) begin mem[zi] = 8'h00; refimg[zi] = 8'h00; end
     assign b_ready_w = b_ready;
@@ -161,8 +163,6 @@ module tb_st_fdd;
             was_valid <= b_valid && !b_ready;
         end
     end
-    reg b_ready_prev = 1'b0;
-    always @(posedge ui_clk) b_ready_prev <= b_ready;
 
     // ------------------------------------------------------------------ images
     function [7:0] ibyte(input integer d, input integer gen, input integer i);
