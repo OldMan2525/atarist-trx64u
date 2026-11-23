@@ -1,19 +1,20 @@
-# S9 (optional, after a route): the paths the plan cares about, from host/build_mono_atarist/routed.dcp. Run by scripts/s9.sh paths.
-# Usage: vivado -mode batch -source scripts/s9_paths.tcl -tclargs <build dir> <out file>
+# S9 (after a failed route): where is the negative slack? Reads a checkpoint of host/<build dir>/ and writes a short text for the hand-off.
+# Usage: vivado -mode batch -source scripts/s9_paths.tcl -tclargs <build dir> <out file> [dcp name, default routed_pass1.dcp]
 set bdir [lindex $argv 0]; set out [lindex $argv 1]
-open_checkpoint $bdir/routed.dcp
-set stclk [get_clocks -of_objects [get_pins mmcm_ddr/CLKOUT3]]
-set ce [get_pins -quiet -hier -filter {NAME =~ *bg_st/CE || NAME =~ *bg_ik/CE}]
+set dcp routed_pass1.dcp
+if {[llength $argv] > 2} { set dcp [lindex $argv 2] }
+open_checkpoint $bdir/$dcp
+report_timing_summary -delay_type max -max_paths 1 -report_unconstrained -file $out.sum.rpt
+report_timing -delay_type max -max_paths 3 -nworst 1 -path_type full_clock_expanded -file $out.worst.rpt
+report_clock_interaction -delay_type max -file $out.inter.rpt
 set fh [open $out w]
-puts $fh "=== the ST clock: [get_property PERIOD $stclk] ns ([get_property NAME $stclk])"
-close $fh
-report_timing -to $ce -max_paths 2 -delay_type max -file $out.ce.rpt
-report_timing -from $stclk -to $stclk -max_paths 10 -delay_type max -file $out.st.rpt
-report_timing -from $stclk -to $stclk -max_paths 3 -delay_type min -file $out.st_hold.rpt
-foreach f [list $out.ce.rpt $out.st.rpt $out.st_hold.rpt] {
+foreach f [list $out.sum.rpt $out.worst.rpt $out.inter.rpt] {
   set in [open $f]; set txt [read $in]; close $in
-  set fh [open $out a]
   puts $fh "=== $f"
-  foreach ln [split $txt "\n"] { if {[regexp {^(Slack|Source:|Destination:|Data Path Delay|Requirement)} $ln]} { puts $fh $ln } }
-  close $fh
+  set keep 0
+  foreach ln [split $txt "\n"] {
+    if {[regexp {^(Intra Clock Table|Inter Clock Table|Clock Interaction)} $ln]} { set keep 22 }
+    if {$keep > 0 || [regexp {^(Slack|Source:|Destination:|Data Path Delay|Requirement|Clock Path Skew|Logic Levels|Path Group|Path Type)} $ln]} { puts $fh [string range $ln 0 150]; if {$keep > 0} { incr keep -1 } }
+  }
 }
+close $fh

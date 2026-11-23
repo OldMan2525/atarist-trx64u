@@ -163,8 +163,8 @@ stage_route() {
 
 stage_paths() {
   cd "$TRX"
-  docker run --rm --init --shm-size=8g -v "$TRX":/src -v "$PLAN":/plan -w /src/host vivado-env:2024.1 vivado -mode batch -nojournal -nolog -source /plan/scripts/s9_paths.tcl -tclargs "$BD" "/plan/s9_out/paths.txt" > "$OUT/paths.log" 2>&1 || { tail -5 "$OUT/paths.log"; fatal "vivado failed"; }
-  cat "$OUT/paths.txt" | head -60
+  docker run --rm --init --shm-size=8g -v "$TRX":/src -v "$PLAN":/plan -w /src/host vivado-env:2024.1 vivado -mode batch -nojournal -nolog -source /plan/scripts/s9_paths.tcl -tclargs "$BD" "/plan/s9_out/paths.txt" "${DCP:-routed_pass1.dcp}" > "$OUT/paths.log" 2>&1 || { tail -5 "$OUT/paths.log"; fatal "vivado failed"; }
+  head -150 "$OUT/paths.txt"
 }
 
 case "${1:-}" in
