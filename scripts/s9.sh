@@ -9,6 +9,7 @@
 #   bash ~/atarist-sim/scripts/s9.sh route     the full build (30-60 min, tmux), then route_status, WNS and the utilisation
 #   bash ~/atarist-sim/scripts/s9.sh exp       diagnosis of the hang after synth_design: two variants in parallel, 20 min limit
 #   bash ~/atarist-sim/scripts/s9.sh paths     the ST clock's worst paths and the BUFGCE CE paths from the routed checkpoint (side check)
+#   bash ~/atarist-sim/scripts/s9.sh clk       timing diagnosis (s9_clk.tcl): is the ST clock group applied, what misses without it (DCP=...)
 # Idempotent: prep rewrites cores/atarist/rtl/st_*.v, megast-trx.patch and cores/atarist/mono from the work repo every time.
 set -euo pipefail
 PLAN=${PLAN:-$HOME/atarist-sim}
@@ -167,6 +168,13 @@ stage_paths() {
   head -150 "$OUT/paths.txt"
 }
 
+stage_clk() {
+  cd "$TRX"
+  grep -nE "st_timing|set_clock_groups" "host/$BD/vivado.log" 2>/dev/null | cut -c1-200 | head -8 || true
+  docker run --rm --init --shm-size=8g -v "$TRX":/src -v "$PLAN":/plan -w /src/host vivado-env:2024.1 vivado -mode batch -nojournal -nolog -source /plan/scripts/s9_clk.tcl -tclargs "$BD" "/plan/s9_out/clk.txt" "${DCP:-routed_pass1.dcp}" > "$OUT/clk.log" 2>&1 || { tail -5 "$OUT/clk.log"; fatal "vivado failed"; }
+  grep -c . "$OUT/clk.txt"
+}
+
 case "${1:-}" in
   prep) stage_prep;;
   check) stage_check;;
@@ -175,6 +183,7 @@ case "${1:-}" in
   report) stage_report;;
   route) stage_route;;
   paths) stage_paths;;
+  clk) stage_clk;;
   exp) stage_exp;;
   *) sed -n '2,14p' "$0"; exit 2;;
 esac
