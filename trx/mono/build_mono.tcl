@@ -111,9 +111,11 @@ read_xdc ../cores/atarist/mono/st_timing.xdc
 
 set incs [list $core $hd $ss/verilog $ss/AtariST_MiSTer/rtl $ss/AtariST_MiSTer/rtl/ikbd/hd63701 $ss/AtariST_MiSTer/rtl/fx68k $ss/AtariST_MiSTer/rtl/gstmcu]
 synth_design -top top -part $part -generic FPGA_TYPE=$fpga_type -include_dirs $incs {*}$synth_defs
-report_utilization -file $bdir/utilization_synth.rpt
-report_utilization -hierarchical -hierarchical_depth 8 -file $bdir/utilization_hier_synth.rpt
+puts "=== S9 mono: synth_design returned"
 write_checkpoint -force $bdir/synth.dcp
+puts "=== S9 mono: synth.dcp written"
+if {[catch {report_utilization -file $bdir/utilization_synth.rpt} e]} { puts "=== S9 report_utilization failed: $e" }
+if {[catch {report_utilization -hierarchical -hierarchical_depth 8 -file $bdir/utilization_hier_synth.rpt} e]} { puts "=== S9 hier report failed: $e" }
 puts "=== S9 mono: synthesis done"
 if {$stop eq "synth"} { return }
 

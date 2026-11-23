@@ -102,6 +102,7 @@ run_build() {   # run_build <extra build.sh args...>; the container runs build.s
   ( cd host/st_src_patched && patch -p2 --forward --quiet < "$TRX/$D/rtl/megast-trx.patch" ) || fatal "megast-trx.patch does not apply to rtl/src"
   grep -qx 'host/st_src_patched/' .git/info/exclude 2>/dev/null || echo 'host/st_src_patched/' >> .git/info/exclude
   docker run --rm --name st-mono -v "$TRX":/src -w /src vivado-env:2024.1 nice -n 15 timeout 3h cores/atarist/mono/build.sh "$@" 2>&1 | tee "$OUT/build_$1_$2.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|CRITICAL WARNING: \[(Synth|Vivado)|no bitstream|readmem" | cut -c1-200 || true
+  echo "docker pipeline exit codes: ${PIPESTATUS[*]}"
 }
 
 stage_report() {
