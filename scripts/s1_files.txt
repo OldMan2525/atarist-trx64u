@@ -56,6 +56,12 @@ AtariST_MiSTer/rtl/mfp/mfp.v
 AtariST_MiSTer/rtl/mfp/mfp_hbit16.v
 AtariST_MiSTer/rtl/mfp/mfp_srff16.v
 AtariST_MiSTer/rtl/mfp/mfp_timer.v
+# S9: the MFP's serial block USART_TOP is VHDL (the sim used sim/sim_stubs.v for it)
+AtariST_MiSTer/rtl/mfp/CEGen.vhd
+AtariST_MiSTer/rtl/mfp/usart_ctrl.vhd
+AtariST_MiSTer/rtl/mfp/usart_rx.vhd
+AtariST_MiSTer/rtl/mfp/usart_top.vhd
+AtariST_MiSTer/rtl/mfp/usart_tx.vhd
 AtariST_MiSTer/rtl/fdc1772/fdc1772.sv
 AtariST_MiSTer/rtl/fdc1772/floppy.v
 vhdl/floppy/wf1772ip/wf1772ip_pkg.vhd

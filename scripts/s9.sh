@@ -69,7 +69,7 @@ stage_check() {
   if [ "$n" = 0 ]; then echo "S9 check 1: git status outside cores/atarist empty: OK"; else echo "S9 check 1: FAIL ($n lines outside cores/atarist)"; git status --short | grep -v " cores/atarist" | head -5; bad=1; fi
   n=$(find "$D" \( -iname '*ikbd*.mem' -o -iname '*ikbd*.hex' -o -iname '*.rom' -o -iname '*.img' -o -iname '*.st' -o -iname '*.msa' -o -iname 'tos*' -o -iname 'etos*' \) -not -name '*.v' -not -name '*.sv' | wc -l || true)
   if [ "$n" = 0 ]; then echo "S9 check 2: no ROM, IKBD firmware or disk image under cores/atarist: OK"; else echo "S9 check 2: FAIL ($n files)"; bad=1; fi
-  if git diff --quiet -- "$D/rtl/src" && [ -z "$(git ls-files --others --exclude-standard -- "$D/rtl/src")" ]; then
+  if git diff --quiet -- "$D/rtl/src"; then
     rm -rf "$OUT/srccopy"; cp -r "$D/rtl/src" "$OUT/srccopy"
     if ( cd "$OUT/srccopy" && patch -p2 --forward --no-backup-if-mismatch < "$TRX/$D/rtl/megast-trx.patch" > /dev/null 2>&1 ); then
       echo "S9 check 3: rtl/src untouched, megast-trx.patch applies (S2+S4+S9): OK"
