@@ -18,6 +18,8 @@ AtariST_MiSTer/rtl/acsi.v
 AtariST_MiSTer/rtl/dma.v
 AtariST_MiSTer/rtl/mste_ctrl.v
 AtariST_MiSTer/rtl/ym2149.sv
+# S9: the YM2149 volume ROM is VHDL (the sim stubbed it)
+AtariST_MiSTer/rtl/vol_table_array.vhd
 AtariST_MiSTer/rtl/ste_joypad.v
 AtariST_MiSTer/rtl/stBlitter.sv
 AtariST_MiSTer/rtl/fx68k/fx68k.sv
