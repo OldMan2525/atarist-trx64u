@@ -47,7 +47,9 @@ build_rand() {
   ivc -g2012 -Wall -P tb_st_fdd.FDC=0 -s tb_st_fdd -o "$OUT/tb_rand" "$S/tb_st_fdd.v" "$R/st_fdd.v" "$R/st_afifo_rr.v" "$R/st_ce.v"
 }
 build_fdc() {
-  ivc -g2012 -P tb_st_fdd.FDC=1 -s tb_st_fdd -o "$OUT/tb_fdc" "$S/tb_st_fdd.v" "$R/st_fdd.v" "$R/st_afifo_rr.v" "$R/st_ce.v" "$FDCDIR/fdc1772.sv" "$FDCDIR/floppy.v"
+  # iverilog 14 wants declarations before use: build from fixed copies of the two MegaST files (originals untouched)
+  python3 -I "$PLAN/scripts/s8_fdcfix.py" "$FDCDIR" "$OUT/fdcfix" || { echo "FATAL: s8_fdcfix.py failed"; exit 1; }
+  ivc -g2012 -P tb_st_fdd.FDC=1 -s tb_st_fdd -o "$OUT/tb_fdc" "$S/tb_st_fdd.v" "$R/st_fdd.v" "$R/st_afifo_rr.v" "$R/st_ce.v" "$OUT/fdcfix/fdc1772.sv" "$OUT/fdcfix/floppy.v"
 }
 
 start_rand() {
