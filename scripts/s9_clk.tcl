@@ -52,8 +52,7 @@ foreach {a b} {sys_mmcm st_mmcm st_mmcm sys_mmcm cpu_mmcm st_mmcm st_mmcm cpu_mm
 if {[catch {
 
 if {[llength $stc]} {
-  set_clock_groups -name st_async_again -asynchronous -group [get_clocks -include_generated_clocks $stc] \
-    -group [remove_from_collection [all_clocks] [get_clocks -include_generated_clocks $stc]]
+  set_clock_groups -name st_async_again -asynchronous -group [get_clocks -include_generated_clocks $stc]
   set p [get_timing_paths -max_paths 1]
   say [format "clk4: after re-applying the group: overall WNS %.3f (%s -> %s)" [get_property SLACK $p] \
     [get_property STARTPOINT_CLOCK $p] [get_property ENDPOINT_CLOCK $p]]
