@@ -620,6 +620,7 @@ module tb_st_fdd;
         always @(fdc.fdd[0].floppy.index) if (DBG > 1) $display("S8 dbg %0t: index %b byte_cnt %0d dclk %b", $time, fdc.fdd[0].floppy.index, fdc.fdd[0].floppy.byte_cnt, fdc.fdd[0].floppy.data_clk);
         always @(fdc.sd_state or fdc.sd_card_read or fdc.fd_sector_hdr or fdc.data_transfer_start or fdc.data_transfer_done) if (DBG > 1) $display("S8 dbg %0t: sd_state %0d sdread %b hdr %b dts %b dtd %b sector %0d fdsec %0d track %0d ready %b spt %0d", $time, fdc.sd_state, fdc.sd_card_read, fdc.fd_sector_hdr, fdc.data_transfer_start, fdc.data_transfer_done, fdc.sector, fdc.fd_sector, fdc.track, fdc.fd_ready, fdc.fd_spt);
         always @(d_rd or d_wr or sd_ack or dut.s or sd_buff_wr) if (DBG > 1 && $time > 570000) $display("S8 dbg %0t: srv rd %b wr %b lba %0d ack %b s %0d strobe %b rd_cnt %0d busy %b", $time, d_rd, d_wr, d_lba, sd_ack, dut.s, sd_buff_wr, st_rd, busy);
+        integer sd_wr_seen = 0, hb = 0;
         always @(posedge mclk) if (DBG > 1 && hb % 200000 == 5 && $time > 580000) $display("S8 dbg %0t: dut s %0d ph %0d wcnt %0d issued %0d got %0d zf %b cq_full %b rq_empty %b pop_w %0d b_valid %b b_ready %b", $time, dut.s, dut.ph, dut.wcnt, dut.issued, dut.got, dut.zf, dut.cq_full, dut.rq_empty, dut.pop_w, b_valid, b_ready_w);
         always @(posedge mclk) if (DBG > 1 && $time > 580700 && $time < 580900) $display("S8 dbg %0t: req lba_in %b pres_n %b d_n %b pr_b %b lba %h", $time, dut.lba_in, dut.pres_n, dut.d_n, dut.pr_b, dut.sd_lba);
         reg  [1:0] f_drive = 2'b11;                      // A: selected (low active)
@@ -656,7 +657,6 @@ module tb_st_fdd;
             .sd_lba(f_lba), .sd_rd(f_rd), .sd_wr(f_wr), .sd_ack(sd_ack),
             .sd_buff_addr(sd_buff_addr), .sd_dout(sd_buff_dout), .sd_din(f_din), .sd_dout_strobe(sd_buff_wr));
 
-        integer sd_wr_seen = 0, hb = 0;
         always @(posedge mclk) begin
             hb = hb + 1;
             if (DBG > 1 && hb % 200000 == 0) $display("S8 dbg %0t: heartbeat %0d machine edges: busy %0d motor %0d irq %0d drq %0d | rate %0d spinc %0d sel %b mon %b idx %b rdy %b seq %0d mto %0d", $time, hb, fdc.busy, fdc.motor_on, f_irq, f_drq, fdc.fdd[0].floppy.rate, fdc.fdd[0].floppy.spin_up_counter, fdc.fdd[0].floppy.select, fdc.fdd[0].floppy.motor_on, fdc.fd_index, fdc.fd_ready, fdc.motor_spin_up_sequence, fdc.motor_timeout_index);
