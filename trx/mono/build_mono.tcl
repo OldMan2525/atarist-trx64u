@@ -107,10 +107,12 @@ read_xdc $hd/ddr2_pins.xdc
 read_xdc $hd/pins.xdc
 read_xdc $hd/gtp_pins.xdc
 read_xdc $hd/usb_pins.xdc
-read_xdc ../cores/atarist/mono/st_timing.xdc
+if {[info exists ::env(TRX_NOXDC)] && $::env(TRX_NOXDC) ne ""} { puts "=== S9 EXPERIMENT: st_timing.xdc not read" } else { read_xdc ../cores/atarist/mono/st_timing.xdc }
+set st_xtra {}
+if {[info exists ::env(TRX_SYNTH_EXTRA)] && $::env(TRX_SYNTH_EXTRA) ne ""} { set st_xtra $::env(TRX_SYNTH_EXTRA); puts "=== S9 EXPERIMENT: synth_design extra args: $st_xtra" }
 
 set incs [list $core $hd $ss/verilog $ss/AtariST_MiSTer/rtl $ss/AtariST_MiSTer/rtl/ikbd/hd63701 $ss/AtariST_MiSTer/rtl/fx68k $ss/AtariST_MiSTer/rtl/gstmcu]
-synth_design -top top -part $part -generic FPGA_TYPE=$fpga_type -include_dirs $incs {*}$synth_defs
+synth_design -top top -part $part -generic FPGA_TYPE=$fpga_type -include_dirs $incs {*}$synth_defs {*}$st_xtra
 puts "=== S9 mono: synth_design returned"
 write_checkpoint -force $bdir/synth.dcp
 puts "=== S9 mono: synth.dcp written"

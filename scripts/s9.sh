@@ -7,6 +7,7 @@
 #   bash ~/atarist-sim/scripts/s9.sh synth     build.sh --stop synth in the vivado-env:2024.1 container (about 10-15 min; run it in tmux), then report
 #   bash ~/atarist-sim/scripts/s9.sh report    the utilisation of core + glue from the synth reports (also after route: ROUTED=1)
 #   bash ~/atarist-sim/scripts/s9.sh route     the full build (30-60 min, tmux), then route_status, WNS and the utilisation
+#   bash ~/atarist-sim/scripts/s9.sh exp       diagnosis of the hang after synth_design: two variants in parallel, 20 min limit
 #   bash ~/atarist-sim/scripts/s9.sh paths     the ST clock's worst paths and the BUFGCE CE paths from the routed checkpoint (side check)
 # Idempotent: prep rewrites cores/atarist/rtl/st_*.v, megast-trx.patch and cores/atarist/mono from the work repo every time.
 set -euo pipefail
@@ -94,15 +95,36 @@ stage_commit() {
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet -m "S9: Mono shell and synth for the Atari ST core (cores/atarist/mono, st_core, megast-trx.patch)" && echo "commit: $(git log --oneline -1)"
 }
 
-run_build() {   # run_build <extra build.sh args...>; the container runs build.sh as the A1200's header says
+prep_src() {    # the image has no `patch`: the patched copy of the MegaST sources is made here (pristine rtl/src + megast-trx.patch)
   cd "$TRX"
-  command -v docker >/dev/null || fatal "no docker"
-  # the image has no `patch`: the patched copy of the MegaST sources is made here (pristine rtl/src + megast-trx.patch)
   rm -rf host/st_src_patched; cp -r "$D/rtl/src" host/st_src_patched
   ( cd host/st_src_patched && patch -p2 --forward --quiet < "$TRX/$D/rtl/megast-trx.patch" ) || fatal "megast-trx.patch does not apply to rtl/src"
   grep -qx 'host/st_src_patched/' .git/info/exclude 2>/dev/null || echo 'host/st_src_patched/' >> .git/info/exclude
-  docker run --rm --shm-size=8g --name st-mono -v "$TRX":/src -w /src vivado-env:2024.1 nice -n 15 timeout 3h cores/atarist/mono/build.sh "$@" 2>&1 | tee "$OUT/build_$1_$2.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|CRITICAL WARNING: \[(Synth|Vivado)|no bitstream|readmem" | cut -c1-200 || true
-  echo "docker pipeline exit codes: ${PIPESTATUS[*]}"
+}
+
+run_build() {   # run_build <build.sh args...>; env: CNAME (container name), TMO (timeout), SKIP_SRC=1 (patched copy already made),
+                # TRX_NOXDC / TRX_SYNTH_EXTRA (experiments, passed into the container)
+  cd "$TRX"
+  command -v docker >/dev/null || fatal "no docker"
+  [ "${SKIP_SRC:-0}" = 1 ] || prep_src
+  local cn=${CNAME:-st-mono} e=()
+  [ -z "${TRX_NOXDC:-}" ] || e+=(-e TRX_NOXDC="$TRX_NOXDC")
+  [ -z "${TRX_SYNTH_EXTRA:-}" ] || e+=(-e TRX_SYNTH_EXTRA="$TRX_SYNTH_EXTRA")
+  docker run --rm --shm-size=8g --name "$cn" ${e[@]+"${e[@]}"} -v "$TRX":/src -w /src vivado-env:2024.1 nice -n 15 timeout "${TMO:-3h}" cores/atarist/mono/build.sh "$@" 2>&1 | tee "$OUT/build_${cn}.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|CRITICAL WARNING: \[(Synth|Vivado)|no bitstream|readmem" | cut -c1-200 || true
+}
+
+# S9 diagnosis of the hang after synth_design: two variants side by side (each stopped after 20 min), no routing
+stage_exp() {
+  cd "$TRX"; command -v docker >/dev/null || fatal "no docker"
+  prep_src
+  ( SKIP_SRC=1 CNAME=st-expa TMO=20m TRX_NOXDC=1 run_build --build-dir build_exp_a --stop synth > "$OUT/exp_a.txt" 2>&1 ) &
+  ( SKIP_SRC=1 CNAME=st-expb TMO=20m TRX_SYNTH_EXTRA="-max_threads 1" run_build --build-dir build_exp_b --stop synth > "$OUT/exp_b.txt" 2>&1 ) &
+  wait
+  local v
+  for v in a b; do
+    if [ -f "host/build_exp_$v/utilization_hier_synth.rpt" ]; then echo "exp $v: synth completed, report written"; else echo "exp $v: NO report (hung or failed); last log line: $(tail -1 "host/build_exp_$v/vivado.log" | cut -c1-120)"; fi
+    grep -E "EXPERIMENT|synth_design returned|synth.dcp written|ERROR" "host/build_exp_$v/vivado.log" | head -4 | cut -c1-160 || true
+  done
 }
 
 stage_report() {
@@ -151,5 +173,6 @@ case "${1:-}" in
   report) stage_report;;
   route) stage_route;;
   paths) stage_paths;;
+  exp) stage_exp;;
   *) sed -n '2,14p' "$0"; exit 2;;
 esac
