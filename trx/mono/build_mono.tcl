@@ -39,6 +39,7 @@ foreach f [concat [glob $ss/AtariST_MiSTer/rtl/*.v] [glob $ss/AtariST_MiSTer/rtl
            [glob $ss/AtariST_MiSTer/rtl/mfp/*.v] [glob $ss/AtariST_MiSTer/rtl/fdc1772/*.sv] [glob $ss/AtariST_MiSTer/rtl/fdc1772/*.v]] { lappend st_v $f }
 set st_vhdl [list]
 foreach f {CEGen usart_ctrl usart_rx usart_tx usart_top} { lappend st_vhdl $ss/AtariST_MiSTer/rtl/mfp/$f.vhd }
+lappend st_vhdl $ss/AtariST_MiSTer/rtl/vol_table_array.vhd
 foreach f {wf1772ip_pkg wf1772ip_am_detector wf1772ip_control wf1772ip_crc_logic wf1772ip_digital_pll wf1772ip_registers wf1772ip_transceiver wf1772ip_top_soc} {
   lappend st_vhdl $ss/vhdl/floppy/wf1772ip/$f.vhd
 }
