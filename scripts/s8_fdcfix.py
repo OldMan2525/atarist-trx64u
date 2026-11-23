@@ -24,7 +24,7 @@ open(os.path.join(out, "fdc1772.sv"), "w").write(s)
 
 f = open(os.path.join(src, "floppy.v")).read()
 decl = ""
-for pat in (r"^localparam\s+SECTOR_STATE_\w+\s*=[^;]*;[^\n]*\n", r"^reg\s+\[1:0\]\s+sec_state;[^\n]*\n"):
+for pat in (r"^localparam\s+SECTOR_STATE_\w+\s*=[^;]*;[^\n]*\n", r"^reg\b[^;\n]*;[^\n]*\n"):   # every single-line reg: the later ones are used by earlier assigns
     for m in re.finditer(pat, f, flags=re.M):
         decl += m.group(0)
     f = re.sub(pat, "", f, flags=re.M)
