@@ -101,7 +101,7 @@ run_build() {   # run_build <extra build.sh args...>; the container runs build.s
   rm -rf host/st_src_patched; cp -r "$D/rtl/src" host/st_src_patched
   ( cd host/st_src_patched && patch -p2 --forward --quiet < "$TRX/$D/rtl/megast-trx.patch" ) || fatal "megast-trx.patch does not apply to rtl/src"
   grep -qx 'host/st_src_patched/' .git/info/exclude 2>/dev/null || echo 'host/st_src_patched/' >> .git/info/exclude
-  docker run --rm --name st-mono -v "$TRX":/src -w /src vivado-env:2024.1 nice -n 15 timeout 3h cores/atarist/mono/build.sh "$@" 2>&1 | tee "$OUT/build_$1_$2.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|CRITICAL WARNING: \[(Synth|Vivado)|no bitstream|readmem" | cut -c1-200 || true
+  docker run --rm --shm-size=8g --name st-mono -v "$TRX":/src -w /src vivado-env:2024.1 nice -n 15 timeout 3h cores/atarist/mono/build.sh "$@" 2>&1 | tee "$OUT/build_$1_$2.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|CRITICAL WARNING: \[(Synth|Vivado)|no bitstream|readmem" | cut -c1-200 || true
   echo "docker pipeline exit codes: ${PIPESTATUS[*]}"
 }
 
@@ -139,7 +139,7 @@ stage_route() {
 
 stage_paths() {
   cd "$TRX"
-  docker run --rm -v "$TRX":/src -v "$PLAN":/plan -w /src/host vivado-env:2024.1 vivado -mode batch -nojournal -nolog -source /plan/scripts/s9_paths.tcl -tclargs "$BD" "/plan/s9_out/paths.txt" > "$OUT/paths.log" 2>&1 || { tail -5 "$OUT/paths.log"; fatal "vivado failed"; }
+  docker run --rm --shm-size=8g -v "$TRX":/src -v "$PLAN":/plan -w /src/host vivado-env:2024.1 vivado -mode batch -nojournal -nolog -source /plan/scripts/s9_paths.tcl -tclargs "$BD" "/plan/s9_out/paths.txt" > "$OUT/paths.log" 2>&1 || { tail -5 "$OUT/paths.log"; fatal "vivado failed"; }
   cat "$OUT/paths.txt" | head -60
 }
 
