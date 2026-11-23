@@ -13,6 +13,7 @@ module st_ikbd_ce #(
 ) (
     input  wire clk,                               // the ungated base clock (same as st_ce)
     input  wire rst,
+    (* KEEP = "TRUE" *)                            // S9: a clock net (BUFG); st_timing.xdc puts a generated clock on clk2_reg/Q
     output reg  clk2 = 1'b0,                       // 2.005208 MHz
     output reg  ce   = 1'b0                        // one base clock, with each rising edge of clk2
 );

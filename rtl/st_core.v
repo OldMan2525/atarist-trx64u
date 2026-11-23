@@ -7,8 +7,10 @@
 //                 st_mouse, st_ikbd_ce, the configuration copy and the counters. Never gated.
 //   clk32       = BUFGCE(base, CE = st_ce.ce): the machine (atarist_m65 clk_32, clk_96 tied to it: only the Viking card and the SDRAM
 //                 controller use it, both are off) and the pixel side of st_pixw. 32.0833 MHz on average, stops while st_mem waits.
-//   clk2        = BUFGCE(base, CE = st_ikbd_ce.ce): the IKBD's 2.005 MHz. One base clock wide pulses, all edges are base edges, so Vivado
-//                 times it as the base clock (no generated clock): the IKBD flops see the same clock family as everything else.
+//   clk2        = BUFG(st_ikbd_ce.clk2): the IKBD's 2.005 MHz, the NCO's toggle flop (high and low for 8 or 9 base clocks each). Not a
+//                 BUFGCE pulse: HD63701 runs its core on the falling edge and its ports on the rising edge, so a pulse one base clock wide left
+//                 those paths 14.5 ns (route WNS -2.6 ns, PLAN S9). st_timing.xdc makes it a generated clock (divide by 16 = the shortest
+//                 phases); every edge is still a base edge, so the crossings to the base clock and the machine clock are timed, no CDC.
 //   ui_clk      = the DDR2 ports c_* (st_mem, ikbd_rom_ld) and e_* (st_pixw, st_fdd through st_eport).
 //   cpu_clk     = the register block (st_regs). mclk = audio out. sys_clk = host keys / joysticks / reset / pause, the dummy scaler raster.
 // All of these meet only in synchronisers, quasi static values and the async FIFOs inside the modules; the base clock is one clock group
@@ -89,7 +91,8 @@ module st_core #(
     wire ce, ik_ce, mem_hold;
     BUFG   bg_base (.I(base_raw), .O(clk));
     BUFGCE bg_st   (.I(base_raw), .CE(ce),    .O(clk32));
-    BUFGCE bg_ik   (.I(base_raw), .CE(ik_ce), .O(clk2));
+    wire   ik_clk2;                                   // st_ikbd_ce's toggle flop (u_ikce/clk2_reg: st_timing.xdc names it)
+    BUFG   bg_ik   (.I(ik_clk2), .O(clk2));
 
     // ------------------------------------------------------------------------------------------------ resets, hold, pause (base clock)
     (* ASYNC_REG = "TRUE" *) reg [2:0] rb_s = 3'b111;
@@ -219,8 +222,7 @@ module st_core #(
     wire [31:0] st_edges, st_blocked, st_lost; wire [17:0] st_lag_max, st_lag;
     st_ce #(.FTW(ST_FTW)) u_ce (.clk(clk), .rst(rst_b), .hold(mem_hold | pause_eff), .ce(ce),
         .st_edges(st_edges), .st_blocked(st_blocked), .st_lost(st_lost), .st_lag_max(st_lag_max), .lag(st_lag));
-    wire clk2_unused;
-    st_ikbd_ce #(.FTW(IK_FTW)) u_ikce (.clk(clk), .rst(rst_b), .clk2(clk2_unused), .ce(ik_ce));
+    st_ikbd_ce #(.FTW(IK_FTW)) u_ikce (.clk(clk), .rst(rst_b), .clk2(ik_clk2), .ce(ik_ce));
 
     // the DDR2 real-time port c_*: st_mem, and ikbd_rom_ld while it copies (st_mem is idle then, the machine is held)
     wire [26:0] m_c_addr; wire [2:0] m_c_cmd; wire m_c_en, m_c_wdf_wren; wire [127:0] m_c_wdf_data; wire [15:0] m_c_wdf_mask;
