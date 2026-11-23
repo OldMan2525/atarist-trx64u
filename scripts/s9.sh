@@ -113,7 +113,7 @@ run_build() {   # run_build <build.sh args...>; env: CNAME (container name), TMO
   [ -z "${TRX_NOXDC:-}" ] || e+=(-e TRX_NOXDC="$TRX_NOXDC")
   [ -z "${TRX_SYNTH_EXTRA:-}" ] || e+=(-e TRX_SYNTH_EXTRA="$TRX_SYNTH_EXTRA")
   [ -z "${TRX_PRE:-}" ] || e+=(-e TRX_PRE="$TRX_PRE")
-  docker run --rm --init --shm-size=8g --name "$cn" ${e[@]+"${e[@]}"} -v "$TRX":/src -w /src vivado-env:2024.1 nice -n 15 timeout "${TMO:-3h}" "${BSCRIPT:-cores/atarist/mono/build.sh}" "$@" 2>&1 | tee "$OUT/build_${cn}.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|CRITICAL WARNING: \[(Synth|Vivado)|no bitstream|readmem" | cut -c1-200 || true
+  docker run --rm --init --shm-size=8g --name "$cn" ${e[@]+"${e[@]}"} -v "$TRX":/src -w /src vivado-env:2024.1 nice -n 15 timeout "${TMO:-3h}" "${BSCRIPT:-cores/atarist/mono/build.sh}" "$@" 2>&1 | tee "$OUT/build_${cn}.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|CRITICAL WARNING: \[(Synth|Vivado|Designutils|Constraints|Timing)|no bitstream|readmem" | cut -c1-200 || true
 }
 
 # S9 diagnosis of the hang after synth_design: variants side by side (each stopped after 20 min), no routing
