@@ -137,7 +137,7 @@ stage_report() {
     function trim(s) { gsub(/^ +| +$/, "", s); return s }
     /^\| *Instance/ { next }
     /^\|/ && NF > 11 {
-      inst = $2; ind = match(inst, /[^ ]/) - 1; name = trim(inst); mod = trim($3); lut = trim($4) + 0; ff = trim($7) + 0; r36 = trim($8) + 0; r18 = trim($9) + 0; dsp = trim($11) + 0
+      inst = $2; ind = match(inst, /[^ ]/) - 1; name = trim(inst); mod = trim($3); lut = trim($4) + 0; ff = trim($8) + 0; r36 = trim($9) + 0; r18 = trim($10) + 0; dsp = trim($11) + 0
       if (!inl2 && mod == "layer2") { inl2 = 1; l2ind = ind; l2lut = lut; l2ff = ff; l2r36 = r36; l2r18 = r18; l2dsp = dsp; printf("%-28s %-22s %7d LUT %7d FF %4d RAMB36 %4d RAMB18 %3d DSP\n", name, mod, lut, ff, r36, r18, dsp); next }
       if (inl2) {
         if (ind <= l2ind) { inl2 = 0; next }
@@ -149,7 +149,7 @@ stage_report() {
       printf("S9 util: core + glue (layer2) = %d LUT (limit %d), %.1f BRAM tiles (limit %d), %d FF, %d DSP: %s\n", l2lut, lim, tiles, tl, l2ff, l2dsp, (l2lut <= lim && tiles <= tl) ? "OK" : "OVER")
     }' "$rpt" | tee "$OUT/report.txt" | head -40
   local tot; tot="$b/utilization${ROUTED:+}$( [ "${ROUTED:-0}" = 1 ] || echo _synth ).rpt"
-  grep -E "^\| (Slice LUTs|Block RAM Tile|DSPs) " "$tot" 2>/dev/null | cut -c1-90 || true
+  grep -E "^\| (Slice LUTs|Block RAM Tile|DSPs)" "$tot" 2>/dev/null | cut -c1-90 || true
 }
 
 stage_route() {
