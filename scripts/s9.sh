@@ -97,6 +97,10 @@ stage_commit() {
 run_build() {   # run_build <extra build.sh args...>; the container runs build.sh as the A1200's header says
   cd "$TRX"
   command -v docker >/dev/null || fatal "no docker"
+  # the image has no `patch`: the patched copy of the MegaST sources is made here (pristine rtl/src + megast-trx.patch)
+  rm -rf host/st_src_patched; cp -r "$D/rtl/src" host/st_src_patched
+  ( cd host/st_src_patched && patch -p2 --forward --quiet < "$TRX/$D/rtl/megast-trx.patch" ) || fatal "megast-trx.patch does not apply to rtl/src"
+  grep -qx 'host/st_src_patched/' .git/info/exclude 2>/dev/null || echo 'host/st_src_patched/' >> .git/info/exclude
   docker run --rm --name st-mono -v "$TRX":/src -w /src vivado-env:2024.1 nice -n 15 timeout 3h cores/atarist/mono/build.sh "$@" 2>&1 | tee "$OUT/build_$1_$2.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|CRITICAL WARNING: \[(Synth|Vivado)|no bitstream|readmem" | cut -c1-200 || true
 }
 
