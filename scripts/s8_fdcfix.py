@@ -20,6 +20,17 @@ hdr = ("module fdc1772 #(\n\tparameter CLK_EN = %s,\n\tparameter FD_NUM = %s,\n\
        % (pm["CLK_EN"], pm["FD_NUM"], pm["MODEL"], pm["EXT_MOTOR"], pm["INVERT_HEAD_RA"], "0"))
 assert s.count("module fdc1772 (\n") == 1
 s = s.replace("module fdc1772 (\n", hdr)
+# every single-line module level reg, plus the wires that are used before they are declared, go right after the port list
+hoist = ""
+cut = s.index("module fdc1772_dpram")       # the dpram module of the same file is left alone
+tail = s[cut:]; s = s[:cut]
+for pat in (r"^localparam\b[^;\n]*;[^\n]*\n", r"^reg\b[^;\n]*;[^\n]*\n", r"^wire\s+(?:\[[^\]]*\]\s*)?(?:fd_doubleside|fd_spt|cmd_type_[1-4])\b[^;\n]*;[^\n]*\n"):
+    for m in re.finditer(pat, s, flags=re.M):
+        hoist += m.group(0)
+    s = re.sub(pat, "", s, flags=re.M)
+assert "motor_on" in hoist and "cmd_type_4" in hoist and "fd_spt" in hoist
+k = s.index("\n);\n", s.index("module fdc1772")) + len("\n);\n")
+s = s[:k] + hoist + s[k:] + tail
 open(os.path.join(out, "fdc1772.sv"), "w").write(s)
 
 f = open(os.path.join(src, "floppy.v")).read()
