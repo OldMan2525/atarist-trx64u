@@ -300,7 +300,14 @@ module st_core #(
         if (mem_req) ov_w0 <= mem_addr[15:0];
         if (mem_rom_oe) ov_w1 <= mem_rom_addr[15:0];
     end
-    wire [63:0] ovl = {ov_w0, ov_w1, st_stalled[15:0], pw_seq, 1'b0, ld_done, ld_err_to, ld_err_blank, init_r, 3'd0};
+    // registered here (PLAN S9): st_pixw takes `ovl` straight into its glyph logic at a frame start, so an unregistered input became a
+    // 9-level path into the line buffer, and the loader flags come from ui_clk (two flops into clk32; the rest is the ST clock already)
+    (* ASYNC_REG = "TRUE" *) reg [2:0] ldf_s1 = 3'd0, ldf_s2 = 3'd0;     // {done, err_to, err_blank}
+    reg [63:0] ovl = 64'd0;
+    always @(posedge clk32) begin
+        ldf_s1 <= {ld_done, ld_err_to, ld_err_blank}; ldf_s2 <= ldf_s1;
+        ovl <= {ov_w0, ov_w1, st_stalled[15:0], pw_seq, 1'b0, ldf_s2, init_r, 3'd0};
+    end
     st_pixw #(.OVERLAY(OVERLAY)) u_pixw (
         .clk(clk32), .rst(pw_rst), .ce(video_ce), .r(video_r[7:4]), .g(video_g[7:4]), .b(video_b[7:4]),
         .hblank(video_hblank), .vblank(video_vblank), .mono(pw_mono), .x0(pw_x0), .y0(pw_y0), .ovl(ovl),
