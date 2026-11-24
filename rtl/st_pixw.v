@@ -36,6 +36,7 @@
 `timescale 1ns / 1ps
 module st_pixw #(
     parameter integer OVERLAY = 0,
+    parameter integer BRINGUP_GREY = 0,               // S11-BRINGUP (S13 removes this parameter, its use below and st_core's BRINGUP_GREY)
     parameter [31:0] FB_BASE   = 32'h01500000,
     parameter [31:0] FB_STRIDE = 32'h00080000
 ) (
@@ -153,7 +154,11 @@ module st_pixw #(
     end
 
     // the pixel: 4:4:4 -> 565, optionally with the overlay
-    wire [15:0] px_c = {r, r[3], g, g[3:2], b, b[3]};
+    wire [15:0] px_raw = {r, r[3], g, g[3:2], b, b[3]};
+    // S11-BRINGUP-BEGIN (S13 removes): palette 0 (RGB 0,0,0) as a dark grey (RGB565 0x39E7), so a running frame writer shows as a grey
+    // frame even while the machine paints nothing. The overlay strip below is not touched (white on black).
+    wire [15:0] px_c = (BRINGUP_GREY != 0 && px_raw == 16'h0000) ? 16'h39E7 : px_raw;
+    // S11-BRINGUP-END
     wire [15:0] px;
     generate
         if (OVERLAY != 0) begin : g_ovl

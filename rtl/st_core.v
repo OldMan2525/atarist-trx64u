@@ -23,7 +23,8 @@
 module st_core #(
     parameter [31:0] ST_FTW   = 32'd3996109113,   // st_ce:  2^32 * 32.083333 / 34.483 (base = 1000 / 29 MHz)
     parameter [31:0] IK_FTW   = 32'd499513639,    // st_ikbd_ce: 2^32 * (32.083333 / 8) / 34.483
-    parameter integer OVERLAY = 1                 // frame writer debug overlay (S13 sets 0)
+    parameter integer OVERLAY = 1,               // frame writer debug overlay (S13 sets 0)
+    parameter integer BRINGUP_GREY = 1            // S11-BRINGUP: palette 0 dark grey in st_pixw (S13 removes)
 ) (
     input  wire         sys_clk,
     input  wire         sys_rst,
@@ -308,7 +309,7 @@ module st_core #(
         ldf_s1 <= {ld_done, ld_err_to, ld_err_blank}; ldf_s2 <= ldf_s1;
         ovl <= {ov_w0, ov_w1, st_stalled[15:0], pw_seq, 1'b0, ldf_s2, init_r, 3'd0};
     end
-    st_pixw #(.OVERLAY(OVERLAY)) u_pixw (
+    st_pixw #(.OVERLAY(OVERLAY), .BRINGUP_GREY(BRINGUP_GREY)) u_pixw (
         .clk(clk32), .rst(pw_rst), .ce(video_ce), .r(video_r[7:4]), .g(video_g[7:4]), .b(video_b[7:4]),
         .hblank(video_hblank), .vblank(video_vblank), .mono(pw_mono), .x0(pw_x0), .y0(pw_y0), .ovl(ovl),
         .quiet(pw_quiet), .frame_tgl(pw_frame_tgl), .latest(pw_latest), .seq(pw_seq), .overruns(pw_over), .short_lines(pw_short),
