@@ -40,7 +40,7 @@ stage_commit() {
   [ "$n" = 0 ] || { git status --short | grep -v " $D" | head -5; fatal "changes outside $D: remove them (clockInfo.txt and tight_setup_hold_pins.txt in host/ come from s9.sh clk/paths)"; }
   git add "$D"
   if git diff --cached --quiet; then echo "commit: nothing to commit ($(git log --oneline -1))"; return 0; fi
-  local msg="${MSG:-S12: crop window defaults X0_COL 52, Y0_COL 19 (st_regs.v reset values)}"
+  local msg="${MSG:-S12: overlay pages A-D (stall counters on screen), X0_COL 56 (st_core.v, st_regs.v)}"
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet \
     -m "$msg" \
     -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
