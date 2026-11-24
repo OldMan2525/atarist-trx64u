@@ -335,7 +335,9 @@ module st_core #(
         .e_wdf_wren(e_wdf_wren), .e_rd_valid(e_rd_valid), .rd_data(c_rd_data));
 
     // ------------------------------------------------------------------------------------------------ keys, joysticks, mouse
-    st_keys u_keys (.keys(keys_s2), .restore(rs_s2), .layout(kc_s2[0]), .matrix_ext(kbd_matrix));
+    wire [119:0] kbd_matrix_raw;
+    st_keys u_keys (.keys(keys_s2), .restore(rs_s2), .layout(kc_s2[0]), .matrix_ext(kbd_matrix_raw));
+    st_kdelay u_kdelay (.clk(clk), .m_in(kbd_matrix_raw), .m_out(kbd_matrix));   // S12: the shift lines go before the key (st_keys.v)
     st_joy  u_joy  (.joy1(j1_s2), .joy2(j2_s2), .cfg(jc_s2[1:0]), .joy_mouse(joy_mouse), .joy_stick(joy_stick),
                     .ste_pad0(ste_pad0), .ste_pad1(ste_pad1));
     wire [15:0] ms_words, ms_sat;

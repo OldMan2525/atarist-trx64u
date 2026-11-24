@@ -17,7 +17,10 @@
 // Keypad keys (* + ( ) ) are used where the ST has them, they do not depend on the layout. Layout dependent: " # @ pound ^ \ .
 // The C64 has no Help, Undo, Delete, Insert, F9, F10: RUN/STOP = Undo, C= + RUN/STOP = Help, C= + F1 = F9, C= + F3 = F10,
 // shift + DEL = Insert, RESTORE = Delete (so CTRL + C= + RESTORE is the ST's Ctrl + Alt + Del warm reset, done by TOS),
-// left-arrow = Esc, CTRL = Control, C= = Alternate (held back while a C= layer key is used), HOME = ClrHome (shift = Clr).
+// left-arrow = Esc, CTRL = Control, C= = Alternate (held back while a C= layer key is used), HOME = ClrHome (shift + HOME: ClrHome as well, without the
+// ST shift). Placeholders (S12, 24 Nov): shift + 0 and shift + RESTORE make a plain 'x' (the C64 keycaps have no symbol there).
+// S12: st_kdelay (below, same file) sits between this table and the IKBD: the ST shift lines (and Alternate) go out at once, every other key
+// follows only after the shift lines have been quiet for T, so the IKBD's matrix scan always sees the shift state BEFORE the key.
 // The table is one function (ent) so that S12 can correct a position after the board test; tb_keys.v checks every printed symbol
 // for both layouts against an independent character model of the two ST keymaps.
 `timescale 1ns / 1ps
@@ -69,7 +72,9 @@ module st_keys (
             6'd27: begin if (s) begin p = K_KPLP; m = U; end else p = K_8; end        // 8 / (
             6'd28: p = K_B;   6'd29: p = K_H;  6'd30: p = K_U;  6'd31: p = K_V;
             6'd32: begin if (s) begin p = K_KPRP; m = U; end else p = K_9; end        // 9 / )
-            6'd33: p = K_I;   6'd34: p = K_J;  6'd35: p = K_0;  6'd36: p = K_M;  6'd37: p = K_K;  6'd38: p = K_O;  6'd39: p = K_N;
+            6'd33: p = K_I;   6'd34: p = K_J;
+            6'd35: begin if (s) begin p = K_X; m = U; end else p = K_0; end          // 0 / S12: shift + 0 = placeholder x (the C64 keycap has no symbol)
+            6'd36: p = K_M;  6'd37: p = K_K;  6'd38: p = K_O;  6'd39: p = K_N;
             6'd40: begin p = K_KPPLUS; m = s ? U : N; end                             // +
             6'd41: p = K_P;   6'd42: p = K_L;
             6'd43: p = K_MINUS;                                                       // -
@@ -82,7 +87,7 @@ module st_keys (
             6'd48: begin if (lay) begin p = K_3; m = F; end else begin p = K_BSL; m = U; end end   // pound (UK shift + 3; US: backslash)
             6'd49: begin p = K_KPMUL; m = s ? U : N; end                              // *
             6'd50: begin if (s) begin p = K_RBR; m = U; end else p = K_SEMI; end      // ; / ]
-            6'd51: p = K_HOME;
+            6'd51: begin p = K_HOME; m = s ? U : N; end                              // HOME / S12: shift + HOME = ClrHome without the ST shift (Shift+ClrHome makes '7' in a text field)
             6'd52: p = NONE;                                                          // RSHIFT: below
             6'd53: p = K_EQ;                                                          // =
             6'd54: begin p = K_6; m = F; end                                          // up-arrow = ^ (shift + 6)
@@ -123,10 +128,47 @@ module st_keys (
                 if (e[8:7] == F) frc = 1'b1;
             end
         end
-        if (restore) stv[K_DEL] = 1'b1;
+        if (restore) begin
+            if (sh) begin stv[K_X] = 1'b1; sup = 1'b1; end                       // S12: shift + RESTORE = placeholder x (no Delete)
+            else stv[K_DEL] = 1'b1;
+        end
         stv[K_LSH] = (keys[15] & ~sup) | frc;
         stv[K_RSH] = keys[52] & ~sup;
         stv[K_ALT] = cbm & ~lay_act;
     end
     assign matrix_ext = ~stv;
+endmodule
+
+
+// S12 (24 Nov 2026): the order of events at the IKBD. st_keys changes the ST shift lines and the key in the same clock (shift + 7 = unshifted
+// apostrophe: the shift goes up as the key comes down). The HD6301 firmware scans the matrix at its own pace and reports the changes of one
+// scan in its scan order, so the ST sometimes saw the key before the shift change: shift + 7 gave @ (the shifted key), + 'up arrow' gave 6
+// instead of ^, shift + INS gave 0, shift + pound gave ~ for #. Here the three modifier lines (LSHIFT, RSHIFT, Alternate) pass at once; all
+// other keys are held at their old state while a modifier line changed less than T ago, then they follow. T = 40 ms (a guess: several scans
+// of the firmware; raise it if shifted symbols are still intermittent). Without a modifier change a key passes with one clock of delay.
+module st_kdelay #(
+    parameter integer T = 1400000,                 // base clocks (34.483 MHz): 40.6 ms
+    parameter [6:0]   LSH = 7'd13, RSH = 7'd31, ALT = 7'd22
+) (
+    input  wire         clk,
+    input  wire [119:0] m_in,                      // st_keys: low active
+    output wire [119:0] m_out
+);
+    wire [119:0] dn_now = ~m_in;
+    wire [2:0]   mod_now = {dn_now[ALT], dn_now[RSH], dn_now[LSH]};
+    reg  [2:0]   mod_q = 3'd0;
+    reg  [20:0]  cnt = 21'd0;
+    reg  [119:0] vis = 120'd0;                     // the keys as they go out (modifier bits unused)
+    always @(posedge clk) begin
+        mod_q <= mod_now;
+        if (mod_now != mod_q) cnt <= T[20:0];
+        else if (cnt != 21'd0) cnt <= cnt - 21'd1;
+        if (mod_now == mod_q && cnt == 21'd0) vis <= dn_now;
+    end
+    reg [119:0] o;
+    always @(*) begin
+        o = vis;
+        o[LSH] = dn_now[LSH]; o[RSH] = dn_now[RSH]; o[ALT] = dn_now[ALT];
+    end
+    assign m_out = ~o;
 endmodule
