@@ -30,7 +30,7 @@
 //       0 accesses, 1 misses, 2 writes, 3 prefetches, 4 stall clocks, 5 stalled accesses, 6 longest wait, 7 st_viol,
 //       8 audio {over[15:0], under[15:0]}, 9 audio fill {5'd0, max[10:0], 5'd0, min[10:0]}, 10 audio fill now, 11 catch-up {lost ticks[15:0], 4'd0, deepest debt[11:0]},
 //       12 floppy {wr[15:0], rd[15:0]}, 13 floppy {drop[15:0], 12'd0, geo[3:0]}, 14 floppy size announced last, 15 {mouse words[15:0], bits of the stall: blocked[15:0]}
-//   0C0-0C1 X0_COL (W/R, 10 bit)  0C2-0C3 Y0_COL (9 bit)  0C4-0C5 X0_MONO  0C6-0C7 Y0_MONO: the frame writer's window offset in dots / lines (colour: 104 / 41, mono 0 / 0)
+//   0C0-0C1 X0_COL (W/R, 10 bit)  0C2-0C3 Y0_COL (9 bit)  0C4-0C5 X0_MONO  0C6-0C7 Y0_MONO: the frame writer's window offset in dots / lines (colour: 52 / 19 since S12, was 104 / 41 in S11 and cut the left and showed the border at the right and bottom; mono 0 / 0)
 //   0D0-0D3 FB_BASE (W/R, 32 bit, byte address of buffer 0; default 0x01500000)   0D4-0D7 FB_STRIDE (default 0x00080000)
 //   100+16*d  FLOPPY d (0..1): +0 MOUNT (RW b0 present; any write announces the drive again to the TOS)  +1 RO (RW b0 read only)
 //             +4..+7 SIZE (W only, 32 bit: image size in bytes, 0 = let the core read the BPB)
@@ -76,8 +76,8 @@ module st_regs #(
     output reg  [7:0]  mouse_dy = 8'd0,
     output reg  [2:0]  mouse_btn = 3'd0,
     output reg         mouse_tgl = 1'b0,
-    output reg  [9:0]  x0_col = 10'd104,
-    output reg  [8:0]  y0_col = 9'd41,
+    output reg  [9:0]  x0_col = 10'd52,
+    output reg  [8:0]  y0_col = 9'd19,
     output reg  [9:0]  x0_mono = 10'd0,
     output reg  [8:0]  y0_mono = 9'd0,
     output reg  [31:0] fb_base = FB_BASE_INIT,
