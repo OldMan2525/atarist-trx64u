@@ -307,7 +307,19 @@ module st_core #(
     reg [63:0] ovl = 64'd0;
     always @(posedge clk32) begin
         ldf_s1 <= {ld_done, ld_err_to, ld_err_blank}; ldf_s2 <= ldf_s1;
-        ovl <= {ov_w0, ov_w1, st_stalled[15:0], pw_seq, 1'b0, ldf_s2, init_r, 3'd0};
+        // S12: four pages, one per 64 frames (pw_seq[7:6], about 1.3 s each at 50 Hz), the first digit is the page letter. The register page of
+        // the app cannot read STAT_VAL, so the stall counters come out on the screen. Every ratio lives inside ONE page (same instant):
+        //   A: {A, last RAM word address[11:0], last TOS fetch word address, stalled accesses[15:0], seq, flags}   (as S11, w0 minus its top digit)
+        //   B: {B, machine edges granted[31:4] (st_edges / 16), stall clocks (st_hold_clk, base clocks with hold) [31:0]}   stall % = w2w3 / (16 * w0w1 without B)
+        //   C: {C, accesses taken[31:4] (st_cycles / 16), stalled accesses (st_stalled) [31:0]}                              stalled share of accesses
+        //   D: {D, catch-up ticks lost[11:0], longest wait (st_age_max, base clocks)[15:0], FB_OVERRUNS, SHORT_LINES}
+        // st_edges wraps after 134 s (2^32 / 32.08 MHz): read page B within about two minutes of the core start.
+        case (pw_seq[7:6])
+        2'd0:    ovl <= {4'hA, ov_w0[11:0], ov_w1, st_stalled[15:0], pw_seq, 1'b0, ldf_s2, init_r, 3'd0};
+        2'd1:    ovl <= {4'hB, st_edges[31:4], st_hold_clk};
+        2'd2:    ovl <= {4'hC, st_cycles[31:4], st_stalled};
+        default: ovl <= {4'hD, st_lost[11:0], st_age_max[15:0], pw_over, pw_short};
+        endcase
     end
     st_pixw #(.OVERLAY(OVERLAY), .BRINGUP_GREY(BRINGUP_GREY)) u_pixw (
         .clk(clk32), .rst(pw_rst), .ce(video_ce), .r(video_r[7:4]), .g(video_g[7:4]), .b(video_b[7:4]),
