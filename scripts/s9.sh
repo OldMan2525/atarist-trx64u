@@ -57,7 +57,7 @@ stage_prep() {
   echo "prep: files with negedge under ikbd/: $ne"
   # mono
   mkdir -p "$D/mono"
-  for f in core.toml build.sh build_mono.tcl st_timing.xdc; do cp -p "$PLAN/trx/mono/$f" "$D/mono/$f"; done
+  for f in core.toml build.sh build_mono.tcl st_timing.xdc mk_st_src.py; do cp -p "$PLAN/trx/mono/$f" "$D/mono/$f"; done
   chmod +x "$D/mono/build.sh"
   python3 -I "$PLAN/tools/mk_host.py" "$TRX"
   echo "prep: OK"

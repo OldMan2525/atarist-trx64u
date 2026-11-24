@@ -10,7 +10,7 @@
 #   TRX_STOP      synth | place | route (default route = also writes the bitstream)
 #   TRX_FEATURES  host blocks: uci, jtag, streams (default "jtag")
 #   TRX_DEFS      extra Verilog defines for the whole design, space separated
-#   TRX_ST_SRC    (required) the patched copy of cores/atarist/rtl/src
+#   TRX_ST_SRC    the patched copy of cores/atarist/rtl/src (mono/build.sh sets it; unset = mono/mk_st_src.py makes it under $TRX_BUILD/st_src)
 set part xc7a50tfgg484-1
 set bdir build_mono
 if {[info exists ::env(TRX_BUILD)] && $::env(TRX_BUILD) ne ""} { set bdir $::env(TRX_BUILD) }
@@ -22,9 +22,16 @@ source ../tools/vivado_lib.tcl
 set common ../cores/common
 set hd     ../cores/atarist/mono/host
 set st     ../cores/atarist
-if {![info exists ::env(TRX_ST_SRC)] || $::env(TRX_ST_SRC) eq ""} { error "TRX_ST_SRC is not set (cores/atarist/mono/build.sh sets it)" }
-set ss     $::env(TRX_ST_SRC)
 file mkdir $bdir
+# S11: a build started by build_core.sh (ci/bitstream_mono.sh runs this script in Vivado directly) has no TRX_ST_SRC: make the patched copy here
+# with mono/mk_st_src.py (the vivado-env image has python3, not patch). mono/build.sh still sets TRX_ST_SRC itself and then this is skipped.
+if {![info exists ::env(TRX_ST_SRC)] || $::env(TRX_ST_SRC) eq ""} {
+  set outd [file normalize $bdir/st_src]
+  if {[catch {exec python3 -I ../cores/atarist/mono/mk_st_src.py ../cores/atarist/rtl $outd} msg]} { error "mk_st_src.py failed: $msg" }
+  puts "=== S11: patched MegaST copy: $msg"
+  set ::env(TRX_ST_SRC) $outd
+}
+set ss     $::env(TRX_ST_SRC)
 set ::trx_build $bdir
 set ::env(TRX_MONO) 1
 

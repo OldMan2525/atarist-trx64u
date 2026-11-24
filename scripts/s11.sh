@@ -4,6 +4,7 @@
 #   bash ~/atarist-sim/scripts/s11.sh commit     one commit "S11: ..." in the TRX tree (idempotent; build_core.sh builds only committed state)
 #   bash ~/atarist-sim/scripts/s11.sh roms       the ROM files in ~/atarist-roms: sizes, sha256, the names the app accepts (never copied anywhere)
 #   bash ~/atarist-sim/scripts/s11.sh where      where the TRX docs say ROMs go on the stick (greps docs/manual/12-roms.md; prints, changes nothing)
+#   bash ~/atarist-sim/scripts/s11.sh patchtest  mk_st_src.py (used by the build_core.sh lane) against GNU patch -p2 on the committed sources, seconds
 #   bash ~/atarist-sim/scripts/s11.sh build      preflight (clean, committed, on atarist-core) + `build_core.sh atarist` (30-60 min: run it in tmux)
 #   bash ~/atarist-sim/scripts/s11.sh artifact   the new .cfw/.cor: name, size, sha256, the route WNS of the build it came from
 #   bash ~/atarist-sim/scripts/s11.sh stick      the copy list for the C64 Ultimate's USB stick (names and sha256; prints, copies nothing)
@@ -48,8 +49,10 @@ stage_commit() {
   [ "$n" = 0 ] || { git status --short | grep -v " cores/atarist" | head -5; fatal "changes outside cores/atarist: remove them (clockInfo.txt and tight_setup_hold_pins.txt in host/ come from s9.sh clk/paths)"; }
   git add "$D"
   if git diff --cached --quiet; then echo "commit: nothing to commit ($(git log --oneline -1))"; return 0; fi
+  local msg="S11: build_core.sh lane: mono/mk_st_src.py makes the patched MegaST copy when TRX_ST_SRC is unset"
+  git diff --cached --name-only | grep -q -E 'rtl/st_(pixw|core)\.v' && msg="S11: bring-up grey palette (palette 0 = dark grey in st_pixw, BRINGUP_GREY; S13 removes)"
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet \
-    -m "S11: bring-up grey palette (palette 0 = dark grey in st_pixw, BRINGUP_GREY; S13 removes)" \
+    -m "$msg" \
     -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01FSCNkgADKAoXsLYk5mhhPp"
   echo "commit: $(git log --oneline -1)"
@@ -83,6 +86,20 @@ stage_where() {
   grep -rn -i -E "rom.*(folder|dir)|roms/" coreapp/src/romset.h coreapp/src/rom*.h 2>/dev/null | head -6 | cut -c1-200 || true
 }
 
+stage_patchtest() {   # mk_st_src.py (what the build_core.sh lane runs) must give exactly what GNU patch -p2 gives
+  on_branch
+  cd "$TRX"
+  [ -f "$D/mono/mk_st_src.py" ] || fatal "$D/mono/mk_st_src.py missing (s11.sh prep)"
+  git ls-files --error-unmatch "$D/mono/mk_st_src.py" >/dev/null 2>&1 || fatal "mk_st_src.py is not committed (s11.sh commit)"
+  rm -rf "$OUT/pt_gnu" "$OUT/pt_py"; cp -r "$D/rtl/src" "$OUT/pt_gnu"
+  ( cd "$OUT/pt_gnu" && patch -p2 --forward --quiet < "$TRX/$D/rtl/megast-trx.patch" ) || fatal "GNU patch: megast-trx.patch does not apply"
+  python3 -I "$D/mono/mk_st_src.py" "$D/rtl" "$OUT/pt_py" --no-readmem > "$OUT/pt_py.log" 2>&1 || { cat "$OUT/pt_py.log"; fatal "mk_st_src.py failed"; }
+  diff -r "$OUT/pt_gnu" "$OUT/pt_py" > "$OUT/pt_diff.txt" 2>&1 || { head -5 "$OUT/pt_diff.txt"; fatal "mk_st_src.py differs from GNU patch"; }
+  echo "patchtest: mk_st_src.py = GNU patch -p2, identical trees ($(cut -d, -f1 "$OUT/pt_py.log")): OK"
+  python3 -I "$D/mono/mk_st_src.py" "$D/rtl" "$OUT/pt_rm" > "$OUT/pt_rm.log" 2>&1 || { cat "$OUT/pt_rm.log"; fatal "mk_st_src.py (readmem) failed"; }
+  echo "patchtest: with readmem redirect: $(cut -d, -f2 "$OUT/pt_rm.log" | cut -d- -f1): OK"
+}
+
 stage_build() {
   on_branch
   command -v build_core.sh >/dev/null || fatal "build_core.sh is not on the PATH (~/bin)"
@@ -91,12 +108,10 @@ stage_build() {
   git log -1 --format=%s | grep -q '^S11:' || fatal "HEAD is not the S11 commit (s11.sh prep, then commit)"
   command -v tmux >/dev/null && [ -z "${TMUX:-}" ] && echo "WARN: not inside tmux (tmux new -s build); an ssh drop kills a 30-60 min build"
   echo "build: $(git log --oneline -1)"
-  rm -rf "$TRX/host/st_src_patched"; cp -r "$D/rtl/src" "$TRX/host/st_src_patched"
-  ( cd "$TRX/host/st_src_patched" && patch -p2 --forward --quiet < "$TRX/$D/rtl/megast-trx.patch" ) || fatal "megast-trx.patch does not apply"
-  grep -qx 'host/st_src_patched/' .git/info/exclude 2>/dev/null || echo 'host/st_src_patched/' >> .git/info/exclude
+  stage_patchtest
   grep -qx 'host/build_mono_atarist/' .git/info/exclude 2>/dev/null || echo 'host/build_mono_atarist/' >> .git/info/exclude
-  [ -z "$(git status --porcelain)" ] || fatal "tree not clean after preparing host/st_src_patched"
-  time build_core.sh atarist 2>&1 | tee "$OUT/build.log" | grep -E "=== (S9|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|no bitstream|\.cfw|\.cor|sha256" | cut -c1-200 || true
+  [ -z "$(git status --porcelain)" ] || fatal "tree not clean"
+  time build_core.sh atarist 2>&1 | tee "$OUT/build.log" | grep -E "=== (S9|S11|bitstream|impl|post-route|kept)|WNS|timing failed|FATAL|ERROR|no bitstream|\.cfw|\.cor|sha256" | cut -c1-200 || true
   stage_artifact
 }
 
@@ -133,8 +148,9 @@ case "${1:-}" in
   commit) stage_commit;;
   roms) stage_roms;;
   where) stage_where;;
+  patchtest) stage_patchtest;;
   build) stage_build;;
   artifact) stage_artifact;;
   stick) stage_stick;;
-  *) sed -n '2,11p' "$0"; exit 2;;
+  *) sed -n '2,13p' "$0"; exit 2;;
 esac
