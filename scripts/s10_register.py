@@ -135,7 +135,9 @@ rw("tests/coreapp/cores.txt", "amiga: amiga.cc amiga_keys.h amiga_regs.h\n", "am
 
 rs = rd("tests/coreapp/run.sh")
 if "test_atarist.cc" not in rs:
-    old = "run ddt test_ddt.cc ddt_novic.cc $BASEL\n"
+    import re as _re
+    _m = _re.findall(r"^run ddt test_ddt\.cc [^\n]*\$BASEL\n", rs, _re.M)
+    old = _m[0] if len(_m) == 1 else "run ddt test_ddt.cc ddt_novic.cc $BASEL\n"
     if rs.count(old) != 1:
         fatal("tests/coreapp/run.sh: the ddt run line is found %d times" % rs.count(old))
     new = (old +
