@@ -1,0 +1,73 @@
+// S12: st_keys + st_kdelay: at the IKBD the ST shift lines must change BEFORE the key that depends on them (UK layout, T small here).
+// BYP=1 is the negative control (no delay): the checks must fail.
+`timescale 1ns / 1ps
+module tb_kdelay;
+    parameter BYP = 0;
+    parameter T = 40;
+    reg clk = 0; always #5 clk = ~clk;
+    reg [63:0] keys = 64'd0; reg restore = 1'b0, lay = 1'b1;
+    wire [119:0] raw, mxd; wire [119:0] mx = BYP ? raw : mxd;
+    st_keys  k (.keys(keys), .restore(restore), .layout(lay), .matrix_ext(raw));
+    st_kdelay #(.T(T)) d (.clk(clk), .m_in(raw), .m_out(mxd));
+    wire [119:0] dn = ~mx;
+    integer errs = 0, checks = 0, cyc = 0;
+    always @(posedge clk) cyc <= cyc + 1;
+    // first cycle at which a bit is seen going up / down after `t0`
+    integer tup, tdn;
+    task wait_clks(input integer n); integer i; begin for (i = 0; i < n; i = i + 1) @(posedge clk); end endtask
+    task fail(input [255:0] w); begin errs = errs + 1; $display("FAIL %0s (cyc %0d dn[13]=%b)", w, cyc, dn[13]); end endtask
+    // press set `kv` (with the current modifiers already down), watch `kbit` (the ST key) and the shift: no cycle where the key is down with the wrong shift
+    task scen(input [255:0] name, input [63:0] pre, input [63:0] add, input integer kbit, input want_sh);
+        integer i, tl, tk;
+        reg pre_sh;
+        begin
+            keys = pre; wait_clks(3 * T);                       // modifiers settle
+            pre_sh = dn[13];
+            tl = -1; tk = -1;
+            keys = pre | add;
+            for (i = 0; i < 4 * T; i = i + 1) begin
+                @(posedge clk);
+                if (dn[kbit] && (dn[13] != want_sh)) begin errs = errs + 1; if (errs < 20) $display("FAIL %0s: key %0d down with shift=%b (want %b) at +%0d", name, kbit, dn[13], want_sh, i); end
+                if (tk < 0 && dn[kbit]) tk = i;
+                if (tl < 0 && dn[13] != pre_sh) tl = i;          // the ST shift line changed
+            end
+            checks = checks + 1;
+            if (!dn[kbit] || dn[13] != want_sh) begin errs = errs + 1; $display("FAIL %0s: final state key=%b shift=%b (want shift %b)", name, dn[kbit], dn[13], want_sh); end
+            // the order the IKBD scan needs: the shift line is already in its final state T clocks before the key appears
+            checks = checks + 1;
+            if (pre_sh != want_sh && !(tl >= 0 && tk >= 0 && tk - tl >= T - 2)) begin errs = errs + 1; $display("FAIL %0s: shift change at +%0d, key at +%0d (need >= %0d apart)", name, tl, tk, T - 2); end
+            keys = 64'd0; wait_clks(4 * T);
+            checks = checks + 1; if (dn !== 120'd0) begin errs = errs + 1; $display("FAIL %0s: not idle after release %h", name, dn); end
+        end
+    endtask
+    initial begin
+        lay = 1;
+        // shift first, then 7 (' without shift): C64 key 24, ST apostrophe 94
+        scen("shift+7 = '",    64'd1 << 15, 64'd1 << 24, 94, 1'b0);
+        scen("shift+INS",      64'd1 << 15, 64'd1 << 0,  91, 1'b0);
+        scen("shift+HOME",     64'd1 << 15, 64'd1 << 51, 98, 1'b0);
+        scen("shift+3 = #",    64'd1 << 15, 64'd1 << 8,  92, 1'b0);     // UK: the # key unshifted
+        scen("shift+CRSR dn",  64'd1 << 15, 64'd1 << 7,  97, 1'b0);     // Up
+        scen("shift+CRSR rt",  64'd1 << 15, 64'd1 << 2,  99, 1'b0);     // Left
+        scen("shift+0 = x",    64'd1 << 15, 64'd1 << 35, 47, 1'b0);
+        // F mode: the key alone makes the shift (up arrow = shift + 6, pound = shift + 3, @ = shift + ')
+        scen("up arrow = ^",   64'd0, 64'd1 << 54, 57, 1'b1);
+        scen("pound",          64'd0, 64'd1 << 48, 42, 1'b1);
+        scen("@",              64'd0, 64'd1 << 46, 94, 1'b1);
+        // N mode: shift held, then a letter: no delay beyond a few clocks
+        keys = 64'd1 << 15; wait_clks(3 * T); keys = (64'd1 << 15) | (64'd1 << 10); wait_clks(4);
+        checks = checks + 1; if (!(dn[37] && dn[13])) fail("shift held, A: no delay expected");
+        keys = 64'd0; wait_clks(4 * T);
+        // C= + F1 = F9: Alternate must not be down with F9
+        scen("C= + F1 = F9",   64'd1 << 61, 64'd1 << 4, 72, 1'b0);
+        if (BYP == 0) begin
+            // restore: Delete, shift + restore = x
+            keys = 64'd0; restore = 1; wait_clks(3 * T); checks = checks + 1; if (!dn[90] || dn[47]) fail("RESTORE = Delete");
+            keys = 64'd1 << 15; wait_clks(3 * T); checks = checks + 1; if (!dn[47] || dn[90] || dn[13]) fail("shift + RESTORE = x only");
+            restore = 0; keys = 64'd0; wait_clks(4 * T);
+        end
+        if (errs == 0) $display("S12 kdelay bench: %0d scenarios, PASS", checks);
+        else           $display("S12 kdelay bench: %0d scenarios, %0d errors, FAIL", checks, errs);
+        $finish;
+    end
+endmodule
