@@ -123,12 +123,10 @@ stage_artifact() {
   echo "size:     $(stat -c %s "$a") bytes, $(date -r "$a" '+%F %T')"
   echo "sha256:   $(sha256sum "$a" | cut -d' ' -f1)"
   echo "tree:     $(git -C "$TRX" log --oneline -1)"
-  if [ -f "$b/timing.rpt" ]; then
-    w=$(grep -A2 'WNS(ns)' "$b/timing.rpt" | sed -n 3p || true)
-    echo "timing:   WNS TNS WHS THS = $(echo "$w" | awk '{print $1, $2, $5, $6}')"
-    echo "$w" | awk '{ exit !($1 < 0) }' && fatal "route WNS is negative: this goes to Opus, do not use this file" || true
-    [ -f "$b/route_status.rpt" ] && grep -E "routing errors" "$b/route_status.rpt" | head -1 | cut -c1-80
-  else echo "timing:   $b/timing.rpt missing (an older build?)"; fi
+  # the WNS of THIS build is in the lane's output (host/build_mono_atarist/ in the tree is an older S9 build: the lane builds in a copy)
+  w=$(grep -E "^ core WNS|WNS mono atarist" "$OUT/build.log" 2>/dev/null | tail -1 | sed 's/^ *//' || true)
+  [ -n "$w" ] && echo "timing:   $w" || echo "timing:   no WNS line in $OUT/build.log (not built by s11.sh build?)"
+  echo "$w" | grep -q -E -- "WNS *: *-|WNS mono atarist: -" && fatal "route WNS is negative: this goes to Opus, do not use this file" || true
   [ "$(find "$a" -newer "$TRX/$D/rtl/st_pixw.v" | wc -l)" = 1 ] || echo "WARN: the artifact is older than the S11 RTL: not built from this state?"
 }
 
