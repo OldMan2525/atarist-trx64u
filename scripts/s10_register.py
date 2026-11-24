@@ -175,7 +175,14 @@ else:
     if have != 6:
         fatal("tests/coreapp/run.sh: %d unit lists name atarist.cc, expected 6 (3 after table.cc, 3 after vc20.cc)" % have)
 
-rw("tests/coreapp/test_desc.cc", "&amiga1200_desc, &ddt_novic_desc,", "&amiga1200_desc, &atarist_desc, &ddt_novic_desc,", "&atarist_desc")
+_td = rd("tests/coreapp/test_desc.cc")
+if "&atarist_desc" not in _td:
+    _i = _td.find("core_table[]")
+    _j = _td.find("&amiga1200_desc,", _i) if _i >= 0 else -1
+    if _j < 0 or _j - _i > 1500:
+        fatal("tests/coreapp/test_desc.cc: no `&amiga1200_desc,` in core_table[]")
+    _j += len("&amiga1200_desc,")
+    wr("tests/coreapp/test_desc.cc", _td[:_j] + " &atarist_desc," + _td[_j:])
 rw("tests/coreapp/test_desc.cc", '    golden(&amiga1200_desc, "amiga1200");\n', '    golden(&amiga1200_desc, "amiga1200");\n    golden(&atarist_desc, "atarist");\n', 'golden(&atarist_desc')
 
 # the ROM table of the host app: the generator's lines for this core (after the Amiga 1200's, the table's order); tests/coreapp run.sh `romreq` compares it
