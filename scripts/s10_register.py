@@ -105,7 +105,7 @@ rw("coreapp/cores/cores.h", "extern const CoreDesc amiga1200_desc;\n", "extern c
 rw("coreapp/src/table.cc", "    &amiga1200_desc,\n", "    &amiga1200_desc,\n    &atarist_desc,\n", "&atarist_desc")
 rw("host-app/target/u64ii/riscv/coreapp/Makefile", "\n\t\t\tamiga.cc \\\n", "\n\t\t\tamiga.cc \\\n\t\t\tatarist.cc \\\n", "atarist.cc")
 rw("tools/build_coreapp.sh", "c64scpu amiga diag}", "c64scpu amiga atarist diag}", "amiga atarist")
-rw("ci/trxapps.sh", "pet amiga ddt_novic diag}", "pet amiga atarist ddt_novic diag}", "amiga atarist")
+rw("ci/trxapps.sh", "pet amiga ddt_", "pet amiga atarist ddt_", "amiga atarist")
 rw("tools/check_core_id.py",
    '         ("cores/neogeo/trx/neo_regs.v", "coreapp/cores/neogeo.cc"),\n',
    '         ("cores/neogeo/trx/neo_regs.v", "coreapp/cores/neogeo.cc"),\n'
