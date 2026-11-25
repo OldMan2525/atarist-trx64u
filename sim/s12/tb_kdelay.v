@@ -8,8 +8,9 @@ module tb_kdelay;
     reg [63:0] keys = 64'd0; reg restore = 1'b0, lay = 1'b1;
     wire [119:0] raw, mxd; wire [119:0] mx = BYP ? raw : mxd;
     wire [63:0] ku, kl;
-    st_klatch kq (.clk(clk), .keys(keys), .held(ku), .lat(kl));
-    st_keys  k (.keys(keys), .restore(restore), .layout(lay), .ks_use(ku), .ks_lat(kl), .matrix_ext(raw));
+    wire [63:0] kfl;
+    st_klatch #(.DB(6)) kq (.clk(clk), .keys(keys), .kf(kfl), .held(ku), .lat(kl));
+    st_keys  k (.keys(kfl), .restore(restore), .layout(lay), .ks_use(ku), .ks_lat(kl), .matrix_ext(raw));
     reg hold = 1'b0;
     st_kdelay #(.T(T)) d (.clk(clk), .hold(hold), .m_in(raw), .m_out(mxd));
     wire [119:0] dn = ~mx;
@@ -97,6 +98,20 @@ module tb_kdelay;
             for (i = 0; i < 4 * T; i = i + 1) begin @(posedge clk); if (dn[22] && dn[13] && dn[4]) begin hi = hi + 1; if (first < 0) first = i; end end
             checks = checks + 1; if (!(first >= 0 && first <= 3 && hi >= T - 4 && hi <= T + 4)) begin errs = errs + 1; $display("FAIL flush: Alt/Shift/Ctrl tap length %0d (first at %0d), want about %0d", hi, first, T); end
             checks = checks + 1; if (dn !== 120'd0) fail("flush over: all keys up");
+        end
+        // shift lock with dropouts (C64U): the left shift line goes down for less than DB: nothing reaches the ST
+        if (BYP == 0) begin : sldrop
+            integer i, bad;
+            keys = 64'd1 << 15; wait_clks(4 * T); bad = 0;
+            keys = (64'd1 << 15) | (64'd1 << 19);                       // a letter key with the shift lock on
+            wait_clks(2 * T);
+            for (i = 0; i < 20; i = i + 1) begin
+                keys[15] = 1'b0; repeat (3) @(posedge clk); keys[15] = 1'b1; wait_clks(8);
+                if (!dn[13]) bad = bad + 1;
+            end
+            checks = checks + 1; if (bad != 0) begin errs = errs + 1; $display("FAIL shift lock dropouts reached the ST (%0d)", bad); end
+            keys = 64'd0; wait_clks(6 * T);
+            checks = checks + 1; if (dn !== 120'd0) fail("shift lock off: idle");
         end
         if (BYP == 0) begin
             // restore: Delete, shift + restore = x

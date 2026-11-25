@@ -150,20 +150,28 @@ endmodule
 
 // S12 (25 Nov 2026): the shift state a key is read with is the one it had when the key went down (st_klatch). Without this, letting go of the
 // C64 shift before the key (shift + ':' = '[', shift up, key still down) changed the key's meaning to ':' while it was held: a second character.
-module st_klatch (
+module st_klatch #(
+    parameter integer DB = 700000                  // base clocks: the left shift line must stay up this long (20 ms) to count as released
+) (
     input  wire         clk,
     input  wire [63:0]  keys,
+    output wire [63:0]  kf,                        // keys, with the left shift filtered
     output wire [63:0]  held,
     output wire [63:0]  lat
 );
-    wire        sh = keys[15] | keys[52];
+    // S12 (25 Nov 2026): the C64U's shift lock comes and goes at the matrix (microEmacs, key held for auto repeat, shift lock on: QWerrTWqrTqqqQQqQ...).
+    // A dropout of the left shift line shorter than DB is not passed on.
+    reg [19:0] shc = 20'd0;
+    always @(posedge clk) if (keys[15]) shc <= DB[19:0]; else if (shc != 20'd0) shc <= shc - 20'd1;
+    assign kf = {keys[63:16], keys[15] | (shc != 20'd0), keys[14:0]};
+    wire        sh = kf[15] | kf[52];
     reg  [63:0] kq = 64'd0, ls = 64'd0;
-    assign held = keys & kq;                        // held for at least one clock: the latched shift is valid
+    assign held = kf & kq;                         // held for at least one clock: the latched shift is valid
     assign lat = ls;
     wire [63:0] s_eff = (held & ls) | (~held & {64{sh}});
     always @(posedge clk) begin
-        kq <= keys;
-        ls <= (keys & s_eff) | (~keys & ls);
+        kq <= kf;
+        ls <= (kf & s_eff) | (~kf & ls);
     end
 endmodule
 
