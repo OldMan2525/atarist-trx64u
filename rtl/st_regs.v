@@ -76,7 +76,7 @@ module st_regs #(
     output reg  [7:0]  mouse_dy = 8'd0,
     output reg  [2:0]  mouse_btn = 3'd0,
     output reg         mouse_tgl = 1'b0,
-    output reg  [9:0]  x0_col = 10'd56,
+    output reg  [9:0]  x0_col = 10'd52,
     output reg  [8:0]  y0_col = 9'd19,
     output reg  [9:0]  x0_mono = 10'd0,
     output reg  [8:0]  y0_mono = 9'd0,
