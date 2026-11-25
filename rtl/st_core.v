@@ -290,10 +290,11 @@ module st_core #(
         x0c_s1 <= r_x0c; x0c_s2 <= x0c_s1; x0m_s1 <= r_x0m; x0m_s2 <= x0m_s1;
         y0c_s1 <= r_y0c; y0c_s2 <= y0c_s1; y0m_s1 <= r_y0m; y0m_s2 <= y0m_s1;
     end
-    // S12 step 3 (Opus): with the crop bit (MACH_CFG b7, Border = Hidden) atarist_m65's blanking is upstream's no_border window: hblank ends
-    // at the first display dot (nb_hmin, locked to the shifter's load) and ends 1280 clk_32 later, vblank ends at the first display line
-    // (37 at 60 Hz, 66 at 50 Hz) and rises 200 lines later. So the colour window starts at 0 / 0 for any TOS and both rates; the fixed
-    // X0_COL / Y0_COL (tuned on EmuTOS at 50 Hz, wrong for a 60 Hz TOS 2.06) stay for Narrow and Wide. Mono keeps X0_MONO / Y0_MONO.
+    // S12 step 3 (Opus): with the crop bit (MACH_CFG b7, Border = Hidden) atarist_m65 blanks everything that is not graphics:
+    // vid_hbl = hblank_gen | ~pix_act (the shifter's PIX_ACTIVE, carried in the same tuple and register as r/g/b, so hblank ends at the
+    // first graphics dot), vid_vbl = vblank_gen | crop_vbl (the lines that had DE in the previous frame). So the colour window starts at
+    // 0 / 0 for any TOS, 50 or 60 Hz; the fixed X0_COL / Y0_COL (tuned on EmuTOS at 50 Hz, wrong for a 60 Hz TOS 2.06) stay for Narrow
+    // and Wide. Mono keeps X0_MONO / Y0_MONO (0 / 0).
     reg crop_c = 1'b0;
     always @(posedge clk32) crop_c <= mach_b[7];
     wire [9:0] pw_x0 = pw_mono ? x0m_s2 : (crop_c ? 10'd0 : x0c_s2);
