@@ -46,7 +46,7 @@ module tb_kdelay;
         scen("shift+7 = '",    64'd1 << 15, 64'd1 << 24, 94, 1'b0);
         scen("shift+INS",      64'd1 << 15, 64'd1 << 0,  91, 1'b0);
         scen("shift+HOME",     64'd1 << 15, 64'd1 << 51, 98, 1'b0);
-        scen("shift+3 = #",    64'd1 << 15, 64'd1 << 8,  92, 1'b0);     // UK: the # key unshifted
+        scen("shift+@ = x",    64'd1 << 15, 64'd1 << 46, 47, 1'b0);     // shift held back (S12: shift+3 and shift+2 keep the ST shift, no change to wait for)
         scen("shift+CRSR dn",  64'd1 << 15, 64'd1 << 7,  97, 1'b0);     // Up
         scen("shift+CRSR rt",  64'd1 << 15, 64'd1 << 2,  99, 1'b0);     // Left
         scen("shift+0 = x",    64'd1 << 15, 64'd1 << 35, 47, 1'b0);

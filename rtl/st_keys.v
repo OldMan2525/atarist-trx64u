@@ -59,8 +59,8 @@ module st_keys (
             6'd5:  begin p = s ? K_F4 : K_F3; m = s ? U : N; end
             6'd6:  begin p = s ? K_F6 : K_F5; m = s ? U : N; end
             6'd7:  begin p = s ? K_UP : K_DN; m = s ? U : N; end                     // CRSR DN / UP
-            6'd8:  begin                                                              // 3 / #
-                       if (s && lay) begin p = K_BSL; m = U; end else p = K_3;
+            6'd8:  begin                                                              // 3 / S12: shift + 3 = '"' (the user's choice; was #)
+                       if (s) begin p = lay ? K_2 : K_APO; m = F; end else p = K_3;     // UK: shift + 2, US: shift + '
                    end
             6'd9:  p = K_W;   6'd10: p = K_A;  6'd11: p = K_4;  6'd12: p = K_Z;  6'd13: p = K_S;  6'd14: p = K_E;
             6'd15: p = NONE;                                                          // LSHIFT: below
@@ -82,9 +82,14 @@ module st_keys (
             6'd45: begin                                                              // : / [
                        if (s) begin p = K_LBR; m = U; end else begin p = K_SEMI; m = F; end
                    end
-            6'd46: begin p = lay ? K_APO : K_2; m = F; end                            // @ (UK shift + ', US shift + 2)
+            6'd46: begin                                                              // @ / S12: shift + @ = placeholder x
+                       if (s) begin p = K_X; m = U; end else begin p = lay ? K_APO : K_2; m = F; end   // @ (UK shift + ', US shift + 2)
+                   end
             6'd47: p = K_COMMA;                                                       // , / <
-            6'd48: begin if (lay) begin p = K_3; m = F; end else begin p = K_BSL; m = U; end end   // pound (UK shift + 3; US: backslash)
+            6'd48: begin                                                              // pound / S12: shift + pound = placeholder x
+                       if (s) begin p = K_X; m = U; end
+                       else if (lay) begin p = K_3; m = F; end else begin p = K_BSL; m = U; end   // pound (UK shift + 3; US: backslash)
+                   end
             6'd49: begin p = K_KPMUL; m = s ? U : N; end                              // *
             6'd50: begin if (s) begin p = K_RBR; m = U; end else p = K_SEMI; end      // ; / ]
             6'd51: begin p = K_HOME; m = s ? U : N; end                              // HOME / S12: shift + HOME = ClrHome without the ST shift (Shift+ClrHome makes '7' in a text field)
@@ -96,7 +101,7 @@ module st_keys (
             6'd57: p = K_ESC;                                                         // left-arrow
             6'd58: p = K_CTRL;
             6'd59: begin                                                              // 2 / "
-                       if (s && !lay) p = K_APO; else p = K_2;                        // US: shift + ', UK: shift + 2
+                       if (s) begin p = lay ? K_APO : K_2; m = F; end else p = K_2;   // S12: shift + 2 = '@' (UK: shift + ', US: shift + 2)
                    end
             6'd60: p = K_SP;
             6'd61: p = NONE;                                                          // C=: below
