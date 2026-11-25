@@ -42,9 +42,9 @@ module tb_clk;
     // DUTs
     wire ce, ik_ce, clk2;
     wire [31:0] st_edges, st_blocked, st_lost; wire [17:0] st_lag_max, lag;
-    st_ce #(.FTW(FTW_ST)) u_ce (.clk(clk), .rst(rst), .hold(hold), .ce(ce), .st_edges(st_edges), .st_blocked(st_blocked),
+    st_ce #(.FTW(FTW_ST)) u_ce (.clk(clk), .rst(rst), .hold(hold), .freeze(1'b0), .ce(ce), .st_edges(st_edges), .st_blocked(st_blocked),
                                 .st_lost(st_lost), .st_lag_max(st_lag_max), .lag(lag));
-    st_ikbd_ce #(.FTW(FTW_IK)) u_ik (.clk(clk), .rst(rst), .clk2(clk2), .ce(ik_ce));
+    st_ikbd_ce #(.FTW(FTW_IK)) u_ik (.clk(clk), .rst(rst), .hold(1'b0), .clk2(clk2), .ce(ik_ce));
     // BUFGCE: CE latched while the clock is low
     reg ce_l = 1'b0;
     always @(*) if (!clk) ce_l = ce;

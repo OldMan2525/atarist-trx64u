@@ -9,6 +9,8 @@
 #   bash ~/atarist-sim/scripts/s12.sh artifact   the new .cor: name, size, sha256, the WNS of this build (negative = FATAL, goes to Opus)
 #   bash ~/atarist-sim/scripts/s12.sh stick      the copy list for the USB stick
 #   bash ~/atarist-sim/scripts/s12.sh regs       the crop defaults in the work repo and in the TRX tree, side by side
+#   bash ~/atarist-sim/scripts/s12.sh bench      step 1 (Opus): sim/s12/tb_ikpause.v (Freeze vs the IKBD -> ACIA link, MegaST's acia.v) in its
+#                                                 3 modes (0 must PASS, 1 and 2 must FAIL), then the s5 / s7 / s8 / s3 benches of st_ce / st_ikbd_ce (~10 min)
 # Idempotent. Never puts a ROM, .mem, image or frame into any repo.
 set -euo pipefail
 PLAN=${PLAN:-$HOME/atarist-sim}
@@ -46,6 +48,35 @@ stage_app() {
   echo "app: CA_GROUP=atarist green: OK"
 }
 
+ACIA=${ACIA:-$HOME/MegaST/CORE/AtariST_MiSTer/rtl/acia.v}
+ACIA_SHA=f86dba6d7ee4cffb8a845e0ff5bc31a87bc1446676558bb9c3dea1b2918cc2ea   # MiSTer-devel/AtariST_MiSTer master, the copy the bench was written against
+
+stage_bench() {
+  local out="$PLAN/s12_out/bench"; rm -rf "$out"; mkdir -p "$out"
+  [ -f "$ACIA" ] || fatal "no $ACIA (set ACIA=<path of MegaST's acia.v>)"
+  if ! command -v iverilog >/dev/null 2>&1; then
+    [ -f ~/tools/oss-cad-suite/environment ] || fatal "no iverilog and no OSS CAD Suite"
+    # shellcheck disable=SC1091
+    source ~/tools/oss-cad-suite/environment
+  fi
+  local sha; sha=$(sha256sum "$ACIA" | cut -c1-64)
+  [ "$sha" = "$ACIA_SHA" ] && echo "bench: acia.v = the MiSTer copy (sha256 ${sha:0:16}...)" || echo "bench: NOTE acia.v differs from the MiSTer copy (sha256 ${sha:0:16}...): the result still counts, say so"
+  local m
+  for m in 0 1 2; do
+    iverilog -g2012 -P tb_ikpause.MODE=$m -o "$out/ikp$m" "$PLAN/sim/s12/tb_ikpause.v" "$PLAN/rtl/st_ce.v" "$PLAN/rtl/st_ikbd_ce.v" "$ACIA" > "$out/iv$m.log" 2>&1 \
+      || { grep -v timescale "$out/iv$m.log" | head; fatal "iverilog MODE=$m"; }
+    vvp -n "$out/ikp$m" > "$out/ikp$m.log" 2>&1 &
+  done
+  wait
+  for m in 0 1 2; do grep -E "^tb_ikpause MODE=$m: (sent|PASS|FAIL)" "$out/ikp$m.log" || fatal "MODE=$m gave no result (log $out/ikp$m.log)"; done
+  grep -q "MODE=0: PASS" "$out/ikp0.log" || fatal "the fix (MODE=0) does not pass"
+  grep -q "MODE=1: FAIL" "$out/ikp1.log" || fatal "negative control MODE=1 (old wiring) passed: the bench does not see the defect"
+  grep -q "MODE=2: FAIL" "$out/ikp2.log" || fatal "negative control MODE=2 (IKBD held, debt kept) passed"
+  echo "bench: tb_ikpause: fix PASS, both controls FAIL: OK"
+  for b in s5 s7 s8; do bash "$PLAN/scripts/$b.sh" bench 2>&1 | tail -2 | sed "s/^/$b: /"; done
+  bash "$PLAN/scripts/s3.sh" bench_iv 2>&1 | tail -2 | sed "s/^/s3: /"
+}
+
 stage_commit() {
   [ "$(git -C "$TRX" branch --show-current)" = "$BR" ] || fatal "TRX tree is not on $BR"
   cd "$TRX"
@@ -53,11 +84,11 @@ stage_commit() {
   [ "$n" = 0 ] || { git status --short | grep -v -E " ($D|coreapp/cores/atarist.cc)" | head -5; fatal "changes outside $D: remove them (clockInfo.txt and tight_setup_hold_pins.txt in host/ come from s9.sh clk/paths)"; }
   git add "$D" coreapp/cores/atarist.cc
   if git diff --cached --quiet; then echo "commit: nothing to commit ($(git log --oneline -1))"; return 0; fi
-  local msg="${MSG:-S12: keyboard order fix (st_kdelay), shift+3 = quote, x placeholders; menu hotkey for the ST (hk_amiga)}"
+  local msg="${MSG:-S12: Freeze holds the IKBD with the machine and leaves no clock debt (stuck key after the menu)}"
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet \
     -m "$msg" \
-    -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01FSCNki636dKxK7p1D5qcTd"
+    -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01FSCNkgMmqXKtFdHiECK2W4"
   echo "commit: $(git log --oneline -1)"
   [ -z "$(git status --porcelain)" ] || { git status --short | head -5; fatal "tree not clean after the commit (build_core.sh refuses untracked files)"; }
 }
@@ -71,5 +102,6 @@ case "${1:-}" in
   artifact) bash "$S11" artifact;;
   stick) bash "$S11" stick;;
   regs) stage_regs;;
+  bench) mkdir -p "$PLAN/s12_out"; stage_bench;;
   *) sed -n '2,12p' "$0"; exit 2;;
 esac

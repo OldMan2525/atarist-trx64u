@@ -24,7 +24,7 @@ module tb_audio;
     wire hold;
     reg  hold_r = 0;
     wire ce; wire [31:0] st_edges, st_blocked, st_lost; wire [17:0] st_lag_max, lag;
-    st_ce #(.FTW(32'd4052848999)) sce (.clk(clk), .rst(rst), .hold(hold), .ce(ce), .st_edges(st_edges), .st_blocked(st_blocked),
+    st_ce #(.FTW(32'd4052848999)) sce (.clk(clk), .rst(rst), .hold(hold), .freeze(1'b0), .ce(ce), .st_edges(st_edges), .st_blocked(st_blocked),
                                        .st_lost(st_lost), .st_lag_max(st_lag_max), .lag(lag));
 
     // ---- the machine's sound
