@@ -174,16 +174,21 @@ endmodule
 //   * a key that goes up is released at once (a release makes no character, and the old key must be gone before the shift changes);
 //   * a change of the modifier lines (LSHIFT, RSHIFT, Alternate) waits until T after a release that came with it, and the keys that go down
 //     (new or changed) wait T after any modifier change;
-//   * without a modifier change a key goes down at once.
+//   * without a modifier change a key goes down at once;
+//   * while `hold` (Freeze: the app menu is open) the inputs stay as they were: a key (C= = Alternate) let go while the machine stands still was never
+//     seen as released by TOS (board 25 Nov: after the menu hotkey the keyboard was dead until C= was pressed again); the release now happens after the pause.
 module st_kdelay #(
     parameter integer T = 1400000,                 // base clocks (34.483 MHz): 40.6 ms
     parameter [6:0]   LSH = 7'd13, RSH = 7'd31, ALT = 7'd22
 ) (
     input  wire         clk,
+    input  wire         hold,                      // the machine is paused (menu open): the keys stay as they were, the release comes after the pause
     input  wire [119:0] m_in,                      // st_keys: low active
     output wire [119:0] m_out
 );
-    wire [119:0] dn    = ~m_in;
+    reg  [119:0] dn_q  = 120'd0;
+    wire [119:0] dn    = hold ? dn_q : ~m_in;
+    always @(posedge clk) dn_q <= dn;
     wire [119:0] mmask = (120'd1 << LSH) | (120'd1 << RSH) | (120'd1 << ALT);
     wire [119:0] kd    = dn & ~mmask;              // the keys that should be down
     wire [2:0]   md    = {dn[ALT], dn[RSH], dn[LSH]};

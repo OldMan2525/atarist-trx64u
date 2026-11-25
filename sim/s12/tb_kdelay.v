@@ -10,7 +10,8 @@ module tb_kdelay;
     wire [63:0] ku, kl;
     st_klatch kq (.clk(clk), .keys(keys), .held(ku), .lat(kl));
     st_keys  k (.keys(keys), .restore(restore), .layout(lay), .ks_use(ku), .ks_lat(kl), .matrix_ext(raw));
-    st_kdelay #(.T(T)) d (.clk(clk), .m_in(raw), .m_out(mxd));
+    reg hold = 1'b0;
+    st_kdelay #(.T(T)) d (.clk(clk), .hold(hold), .m_in(raw), .m_out(mxd));
     wire [119:0] dn = ~mx;
     integer errs = 0, checks = 0, cyc = 0;
     always @(posedge clk) cyc <= cyc + 1;
@@ -78,6 +79,16 @@ module tb_kdelay;
             for (i = 0; i < 4 * T; i = i + 1) begin @(posedge clk); if (tk < 0 && !dn[83]) tk = i; if (tl < 0 && dn[13]) tl = i; if (dn[83] && dn[13]) bad = bad + 1; end
             checks = checks + 1; if (!(tk >= 0 && tl >= 0 && tl - tk >= T - 2) || bad != 0) begin errs = errs + 1; $display("FAIL key release before shift: key up at +%0d, shift at +%0d", tk, tl); end
             keys = 64'd0; wait_clks(4 * T);
+        end
+        // pause: C= (Alternate) down, the menu opens (hold), C= is let go during the pause: the ST sees Alt down until the pause is over, then up
+        if (BYP == 0) begin : pausetest
+            integer i, bad;
+            keys = 64'd1 << 61; wait_clks(3 * T); checks = checks + 1; if (!dn[22]) fail("C= = Alternate down");
+            hold = 1; wait_clks(2); keys = 64'd0; bad = 0;
+            for (i = 0; i < 6 * T; i = i + 1) begin @(posedge clk); if (!dn[22]) bad = bad + 1; end
+            checks = checks + 1; if (bad != 0) begin errs = errs + 1; $display("FAIL pause: Alternate changed during the pause (%0d clocks)", bad); end
+            hold = 0; wait_clks(3 * T);
+            checks = checks + 1; if (dn !== 120'd0) fail("pause over: all keys up");
         end
         if (BYP == 0) begin
             // restore: Delete, shift + restore = x
