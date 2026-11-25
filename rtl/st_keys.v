@@ -179,7 +179,7 @@ endmodule
 //     seen as released by TOS (board 25 Nov: after the menu hotkey the keyboard was dead until C= was pressed again); the release now happens after the pause.
 module st_kdelay #(
     parameter integer T = 1400000,                 // base clocks (34.483 MHz): 40.6 ms
-    parameter [6:0]   LSH = 7'd13, RSH = 7'd31, ALT = 7'd22
+    parameter [6:0]   LSH = 7'd13, RSH = 7'd31, ALT = 7'd22, CTL = 7'd4
 ) (
     input  wire         clk,
     input  wire         hold,                      // the machine is paused (menu open): the keys stay as they were, the release comes after the pause
@@ -195,8 +195,12 @@ module st_kdelay #(
     reg  [119:0] vk = 120'd0;                      // the keys as they go out
     reg  [2:0]   vm = 3'd0;                        // the modifier lines as they go out
     reg  [20:0]  cnt = 21'd0;
+    reg          hq = 1'b0;
+    reg  [20:0]  fl = 21'd0;                       // after a pause: Shift, Alternate and Control are pressed and let go once (a tap of C= cleared the stuck Alt by hand)
     wire [119:0] rel = vk & ~kd;
     always @(posedge clk) begin
+        hq <= hold;
+        if (fl != 21'd0) fl <= fl - 21'd1;
         if (cnt != 21'd0) cnt <= cnt - 21'd1;
         if (rel != 120'd0) begin
             vk <= vk & kd;
@@ -205,11 +209,13 @@ module st_kdelay #(
             if (md != vm) begin vm <= md; cnt <= T[20:0]; end
             else vk <= kd;
         end
+        if (hq & ~hold) begin fl <= T[20:0]; cnt <= T[20:0]; end   // the pause is over
     end
+    wire fa = (fl != 21'd0);
     reg [119:0] o;
     always @(*) begin
         o = vk;
-        o[LSH] = vm[0]; o[RSH] = vm[1]; o[ALT] = vm[2];
+        o[LSH] = vm[0] | fa; o[RSH] = vm[1] | fa; o[ALT] = vm[2] | fa; o[CTL] = vk[CTL] | fa;
     end
     assign m_out = ~o;
 endmodule

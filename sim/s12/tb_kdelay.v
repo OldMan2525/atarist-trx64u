@@ -90,6 +90,14 @@ module tb_kdelay;
             hold = 0; wait_clks(3 * T);
             checks = checks + 1; if (dn !== 120'd0) fail("pause over: all keys up");
         end
+        // after a pause the modifiers are tapped once (Alt / Shift / Ctrl down for about T, then up) and a key waits until the tap is over
+        if (BYP == 0) begin : flushtest
+            integer i, hi, first;
+            hold = 1; wait_clks(10); hold = 0; hi = 0; first = -1;
+            for (i = 0; i < 4 * T; i = i + 1) begin @(posedge clk); if (dn[22] && dn[13] && dn[4]) begin hi = hi + 1; if (first < 0) first = i; end end
+            checks = checks + 1; if (!(first >= 0 && first <= 3 && hi >= T - 4 && hi <= T + 4)) begin errs = errs + 1; $display("FAIL flush: Alt/Shift/Ctrl tap length %0d (first at %0d), want about %0d", hi, first, T); end
+            checks = checks + 1; if (dn !== 120'd0) fail("flush over: all keys up");
+        end
         if (BYP == 0) begin
             // restore: Delete, shift + restore = x
             keys = 64'd0; restore = 1; wait_clks(3 * T); checks = checks + 1; if (!dn[90] || dn[47]) fail("RESTORE = Delete");
