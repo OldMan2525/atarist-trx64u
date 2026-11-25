@@ -2,7 +2,7 @@
 # S12 Feature board tests of the Atari ST core. Lives in the work repo; works on the TRX tree (~/TRX64U-MultiCore, branch atarist-core).
 # It reuses s11.sh for prep / patchtest / build / artifact / stick (same tree, same build_core.sh lane) and adds its own commit.
 #   bash ~/atarist-sim/scripts/s12.sh prep       s11.sh prep (copies rtl/*.v into the TRX tree, checks) + the S12 crop defaults must be in the TRX copy
-#   bash ~/atarist-sim/scripts/s12.sh app        copies coreapp/atarist.cc into the TRX tree (the hotkey spec) and runs CA_GROUP=atarist (1-2 min)
+#   bash ~/atarist-sim/scripts/s12.sh app        copies coreapp/atarist.cc, atarist_regs.h, tests/test_atarist.cc into the TRX tree and runs CA_GROUP=atarist (1-2 min)
 #   bash ~/atarist-sim/scripts/s12.sh commit     one commit "S12: ..." in the TRX tree (idempotent; message in $MSG or the default)
 #   bash ~/atarist-sim/scripts/s12.sh patchtest  = s11.sh patchtest
 #   bash ~/atarist-sim/scripts/s12.sh build      = s11.sh build (preflight + build_core.sh atarist, ~35 min: run it in tmux)
@@ -41,7 +41,9 @@ stage_app() {
   [ -f "$PLAN/coreapp/atarist.cc" ] || fatal "work repo coreapp/atarist.cc missing (git -C $PLAN pull)"
   grep -q "d.hotkeys = &hk_amiga" "$PLAN/coreapp/atarist.cc" || fatal "work repo atarist.cc has no hotkey spec (git -C $PLAN pull)"
   cp "$PLAN/coreapp/atarist.cc" "$TRX/coreapp/cores/atarist.cc"
-  echo "app: copied atarist.cc ($(cd "$TRX" && git status --short coreapp | wc -l) changed file(s) in coreapp)"
+  cp "$PLAN/coreapp/atarist_regs.h" "$TRX/coreapp/cores/atarist_regs.h"
+  cp "$PLAN/tests/test_atarist.cc" "$TRX/tests/coreapp/test_atarist.cc"
+  echo "app: copied atarist.cc, atarist_regs.h, test_atarist.cc ($(cd "$TRX" && git status --short coreapp | wc -l) changed file(s) in coreapp)"
   cd "$TRX"
   CA_GROUP=atarist bash tests/coreapp/run.sh > "$PLAN/s12_out/app_test.log" 2>&1 || { grep -E "FAIL|error:|CONTROL|stale" "$PLAN/s12_out/app_test.log" | head -20; fatal "CA_GROUP=atarist failed (log s12_out/app_test.log)"; }
   grep -E "^test atarist|^tests/coreapp" "$PLAN/s12_out/app_test.log" | tail -3
@@ -80,9 +82,10 @@ stage_bench() {
 stage_commit() {
   [ "$(git -C "$TRX" branch --show-current)" = "$BR" ] || fatal "TRX tree is not on $BR"
   cd "$TRX"
-  local n; n=$(git status --short | grep -v -E " ($D|coreapp/cores/atarist.cc)" | wc -l || true)
-  [ "$n" = 0 ] || { git status --short | grep -v -E " ($D|coreapp/cores/atarist.cc)" | head -5; fatal "changes outside $D: remove them (clockInfo.txt and tight_setup_hold_pins.txt in host/ come from s9.sh clk/paths)"; }
-  git add "$D" coreapp/cores/atarist.cc
+  local n; n=$(git status --short | grep -v -E " ($D|coreapp/cores/atarist.cc|coreapp/cores/atarist_regs.h|tests/coreapp/test_atarist.cc|tests/coreapp/golden/)" | wc -l || true)
+  [ "$n" = 0 ] || { git status --short | grep -v -E " ($D|coreapp/cores/atarist.cc|coreapp/cores/atarist_regs.h|tests/coreapp/test_atarist.cc|tests/coreapp/golden/)" | head -5; fatal "changes outside $D: remove them (clockInfo.txt and tight_setup_hold_pins.txt in host/ come from s9.sh clk/paths)"; }
+  git add "$D" coreapp/cores/atarist.cc coreapp/cores/atarist_regs.h tests/coreapp/test_atarist.cc
+  git add tests/coreapp/golden
   if git diff --cached --quiet; then echo "commit: nothing to commit ($(git log --oneline -1))"; return 0; fi
   local msg="${MSG:-S12: Freeze holds the IKBD with the machine and leaves no clock debt (stuck key after the menu)}"
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet \

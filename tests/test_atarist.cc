@@ -196,10 +196,10 @@ static void settings()
     CoreCtx &c = r.c;
     const CoreDesc &d = *c.desc;
     // the defaults equal the register reset values (st_regs.v), so a core that was never written behaves as the menu says
-    CHECK_EQ(regset_value(&c, AS_MEM_CFG), 0x00); CHECK_EQ(regset_value(&c, AS_MACH_CFG), 0x20); CHECK_EQ(regset_value(&c, AS_FLOPPY_CFG), 0x00);
+    CHECK_EQ(regset_value(&c, AS_MEM_CFG), 0x00); CHECK_EQ(regset_value(&c, AS_MACH_CFG), 0xA0); CHECK_EQ(regset_value(&c, AS_FLOPPY_CFG), 0x00);
     CHECK_EQ(regset_value(&c, AS_KEY_CFG), 0x00); CHECK_EQ(regset_value(&c, AS_MOUSE_CFG), 0x00); CHECK_EQ(regset_value(&c, AS_JOY_CFG), 0x00);
     std::string regs = slurp("cores/atarist/rtl/st_regs.v");
-    CHECK(has(regs, "mach_cfg = 8'h20")); CHECK(has(regs, "mem_cfg = 8'h00")); CHECK(has(regs, "key_cfg = 8'h00"));
+    CHECK(has(regs, "mach_cfg = 8'hA0")); CHECK(has(regs, "mem_cfg = 8'h00")); CHECK(has(regs, "key_cfg = 8'h00"));
     CHECK(has(regs, "joy_cfg = 8'h00")); CHECK(has(regs, "mouse_cfg = 8'h00")); CHECK(has(regs, "flp_cfg = 8'h00"));
     CHECK_EQ(regset_value(&c, AS_MISC_CFG), 0x00);                          // no setting owns MISC_CFG: the release hook writes it
     auto set = [&](const char *key, int v) { int i = c.settings->find(key); CHECK(i >= 0); if (i >= 0) c.settings->set(i, v); };
@@ -257,7 +257,7 @@ static void start(uint32_t tos_size, bool second)
     int misc = -1;
     for (size_t i = 0; i < io.log.size(); i++) if (io.log[i].reg == AS_MISC_CFG) misc = (int)i;
     CHECK(misc > hold && misc < rel);
-    CHECK_EQ(io.regs[AS_MEM_CFG], 0x00); CHECK_EQ(io.regs[AS_MACH_CFG], 0x20);       // the settings went in with the defaults
+    CHECK_EQ(io.regs[AS_MEM_CFG], 0x00); CHECK_EQ(io.regs[AS_MACH_CFG], 0xA0);       // the settings went in with the defaults
     // the frame buffer registers (FB_BASE / FB_STRIDE) were told to the core
     CHECK_EQ(io.regs[AS_FB_BASE + 2], 0x50); CHECK_EQ(io.regs[AS_FB_BASE + 3], 0x01); CHECK_EQ(io.regs[AS_FB_STRIDE + 2], 0x08);
     if (second) {                                                        // a cold reset holds and releases again; the TOS is not loaded again, MISC_CFG stays right

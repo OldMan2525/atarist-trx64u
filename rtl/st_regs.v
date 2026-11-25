@@ -16,7 +16,7 @@
 //                IKBD ROM copy and releases the machine when it is in) A
 //   0A1 MEM_CFG  b1:0 ST RAM 0 = 512 KB, 1 = 1 MB, 2 = 2 MB, 3 = 4 MB
 //   0A2 MACH_CFG b0 STe, b1 Mega STe (16 MHz), b2 Blitter in ST mode, b3 SM124 monochrome monitor, b4 PSG stereo,
-//                b5 narrow border (TOS_CONTROL_BORDER, default 1), b6 mono 60 Hz mode (0 = 71 Hz), b7 crop (blank the border)
+//                b5 narrow border (TOS_CONTROL_BORDER, default 1), b6 mono 60 Hz mode (0 = 71 Hz), b7 crop (blank the border; default 1 since S12: the colour window then starts at the display, st_core)
 //   0A3 MISC_CFG b0 the TOS is a 192 KB image (seen at $FC0000), b1 a cartridge image is in the window ($FA0000), b2 STe enhanced joystick ports
 //   0A4 FLOPPY_CFG b1:0 menu write protect, drive B / A (cfg_fdc_wp = menu | the image's read-only flag)
 //   (a write to CTRL, MEM_CFG..FLOPPY_CFG copies all configuration into the core: one commit toggle)
@@ -60,7 +60,7 @@ module st_regs #(
     // configuration (cpu_clk values, quasi static)
     output reg  [7:0]  ctrl = 8'h01,
     output reg  [7:0]  mem_cfg = 8'h00,
-    output reg  [7:0]  mach_cfg = 8'h20,
+    output reg  [7:0]  mach_cfg = 8'hA0,
     output reg  [7:0]  misc_cfg = 8'h00,
     output reg  [7:0]  flp_cfg = 8'h00,
     output reg  [7:0]  key_cfg = 8'h00,
