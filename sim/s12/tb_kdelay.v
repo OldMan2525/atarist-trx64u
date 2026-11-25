@@ -7,18 +7,20 @@ module tb_kdelay;
     reg clk = 0; always #5 clk = ~clk;
     reg [63:0] keys = 64'd0; reg restore = 1'b0, lay = 1'b1;
     wire [119:0] raw, mxd; wire [119:0] mx = BYP ? raw : mxd;
-    st_keys  k (.keys(keys), .restore(restore), .layout(lay), .matrix_ext(raw));
+    wire [63:0] ku, kl;
+    st_klatch kq (.clk(clk), .keys(keys), .held(ku), .lat(kl));
+    st_keys  k (.keys(keys), .restore(restore), .layout(lay), .ks_use(ku), .ks_lat(kl), .matrix_ext(raw));
     st_kdelay #(.T(T)) d (.clk(clk), .m_in(raw), .m_out(mxd));
     wire [119:0] dn = ~mx;
     integer errs = 0, checks = 0, cyc = 0;
     always @(posedge clk) cyc <= cyc + 1;
     // first cycle at which a bit is seen going up / down after `t0`
-    integer tup, tdn;
+    integer tup, tdn, tl, tk;
     task wait_clks(input integer n); integer i; begin for (i = 0; i < n; i = i + 1) @(posedge clk); end endtask
     task fail(input [255:0] w); begin errs = errs + 1; $display("FAIL %0s (cyc %0d dn[13]=%b)", w, cyc, dn[13]); end endtask
     // press set `kv` (with the current modifiers already down), watch `kbit` (the ST key) and the shift: no cycle where the key is down with the wrong shift
     task scen(input [255:0] name, input [63:0] pre, input [63:0] add, input integer kbit, input want_sh);
-        integer i, tl, tk;
+        integer i;
         reg pre_sh;
         begin
             keys = pre; wait_clks(3 * T);                       // modifiers settle
@@ -44,8 +46,8 @@ module tb_kdelay;
         lay = 1;
         // shift first, then 7 (' without shift): C64 key 24, ST apostrophe 94
         scen("shift+7 = '",    64'd1 << 15, 64'd1 << 24, 94, 1'b0);
-        scen("shift+INS",      64'd1 << 15, 64'd1 << 0,  91, 1'b0);
-        scen("shift+HOME",     64'd1 << 15, 64'd1 << 51, 98, 1'b0);
+        scen("shift+DEL = x",  64'd1 << 15, 64'd1 << 0,  47, 1'b0);
+        scen("shift+HOME = x", 64'd1 << 15, 64'd1 << 51, 47, 1'b0);
         scen("shift+@ = x",    64'd1 << 15, 64'd1 << 46, 47, 1'b0);     // shift held back (S12: shift+3 and shift+2 keep the ST shift, no change to wait for)
         scen("shift+CRSR dn",  64'd1 << 15, 64'd1 << 7,  97, 1'b0);     // Up
         scen("shift+CRSR rt",  64'd1 << 15, 64'd1 << 2,  99, 1'b0);     // Left
@@ -60,6 +62,23 @@ module tb_kdelay;
         keys = 64'd0; wait_clks(4 * T);
         // C= + F1 = F9: Alternate must not be down with F9
         scen("C= + F1 = F9",   64'd1 << 61, 64'd1 << 4, 72, 1'b0);
+        // shift + ':' = '[' (ST key 83, shift held back): the C64 shift goes up first while the key is still down: no second character
+        begin : relorder
+            integer i, bad;
+            keys = (64'd1 << 15) | (64'd1 << 45); wait_clks(4 * T);
+            checks = checks + 1; if (!(dn[83] && !dn[13])) fail("shift + colon = [ (shift held back)");
+            keys = 64'd1 << 45; bad = 0;
+            for (i = 0; i < 4 * T; i = i + 1) begin @(posedge clk); if (dn[85] || !dn[83] || dn[13]) bad = bad + 1; end
+            checks = checks + 1; if (bad != 0) begin errs = errs + 1; $display("FAIL shift released first: the held key changed (%0d clocks)", bad); end
+            keys = 64'd0; wait_clks(4 * T);
+            checks = checks + 1; if (dn !== 120'd0) fail("idle after shift-first release");
+            // the key goes up first, the shift line comes back only after it
+            keys = (64'd1 << 15) | (64'd1 << 45); wait_clks(4 * T);
+            keys = 64'd1 << 15; tl = -1; tk = -1;
+            for (i = 0; i < 4 * T; i = i + 1) begin @(posedge clk); if (tk < 0 && !dn[83]) tk = i; if (tl < 0 && dn[13]) tl = i; if (dn[83] && dn[13]) bad = bad + 1; end
+            checks = checks + 1; if (!(tk >= 0 && tl >= 0 && tl - tk >= T - 2) || bad != 0) begin errs = errs + 1; $display("FAIL key release before shift: key up at +%0d, shift at +%0d", tk, tl); end
+            keys = 64'd0; wait_clks(4 * T);
+        end
         if (BYP == 0) begin
             // restore: Delete, shift + restore = x
             keys = 64'd0; restore = 1; wait_clks(3 * T); checks = checks + 1; if (!dn[90] || dn[47]) fail("RESTORE = Delete");

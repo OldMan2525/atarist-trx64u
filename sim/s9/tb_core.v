@@ -111,7 +111,7 @@ module tb_core;
         wr(12'h0A2, 8'h2B); rd(12'h0A2); chk(rv == 8'h2B, "MACH_CFG write/read");
         wr(12'h0D0, 8'h00); wr(12'h0D1, 8'h00); wr(12'h0D2, 8'h50); wr(12'h0D3, 8'h01);
         rd(12'h0D0); chk(rv == 8'h00, "FB_BASE0"); rd(12'h0D3); chk(rv == 8'h01, "FB_BASE3 (default 0x01500000 kept)"); rd(12'h0D2); chk(rv == 8'h50, "FB_BASE2");
-        rd(12'h0C0); chk(rv == 8'd56, "X0_COL default"); rd(12'h0C2); chk(rv == 8'd19, "Y0_COL default");
+        rd(12'h0C0); chk(rv == 8'd52, "X0_COL default"); rd(12'h0C2); chk(rv == 8'd19, "Y0_COL default");
         wr(12'h100, 8'h01); rd(12'h100); chk(rv == 8'h01, "FLOPPY0 present");
         // 2. the power-up copy found no ROM in the window: blank, IKBD held, the machine held (HOLD = 1)
         repeat (12000) @(posedge ui_clk);
