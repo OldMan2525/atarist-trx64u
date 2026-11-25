@@ -15,6 +15,7 @@
 #include "romset.h"
 #include "mousesink.h"
 #include "atarist_regs.h"
+#include "hk_defaults.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -263,6 +264,7 @@ static CoreDesc make()
     d.romset = &tos_set;
     d.window_media = &floppies;
     d.mouse = &mouse;
+    d.hotkeys = &hk_amiga;                      // S12: the menu hotkey (C= + RUN/STOP + RESTORE; F7 > Hotkeys), as the Amiga cores: CTRL and C= are ST keys (hk_defaults.h)
     return d;
 }
 
