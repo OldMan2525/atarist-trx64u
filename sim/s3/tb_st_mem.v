@@ -45,7 +45,7 @@ module tb_st_mem;
     wire        ce, hold;               // ce is combinational: the BUFGCE's CE
     wire [31:0] ce_edges, ce_blocked, ce_lost;
     wire [17:0] ce_lag_max, ce_lag;
-    st_ce #(.FTW(FTW)) cegen (.clk(clk), .rst(rst), .hold(NOHOLD ? 1'b0 : hold), .ce(ce),
+    st_ce #(.FTW(FTW)) cegen (.clk(clk), .rst(rst), .hold(NOHOLD ? 1'b0 : hold), .freeze(1'b0), .ce(ce),
         .st_edges(ce_edges), .st_blocked(ce_blocked), .st_lost(ce_lost), .st_lag_max(ce_lag_max), .lag(ce_lag));
 
     reg        m_en = 0, m_req = 0, m_we = 0, m_rom_oe = 0;

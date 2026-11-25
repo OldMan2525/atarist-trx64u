@@ -221,9 +221,9 @@ module st_core #(
 
     // ------------------------------------------------------------------------------------------------ clock enables, memory
     wire [31:0] st_edges, st_blocked, st_lost; wire [17:0] st_lag_max, st_lag;
-    st_ce #(.FTW(ST_FTW)) u_ce (.clk(clk), .rst(rst_b), .hold(mem_hold | pause_eff), .ce(ce),
+    st_ce #(.FTW(ST_FTW)) u_ce (.clk(clk), .rst(rst_b), .hold(mem_hold), .freeze(pause_eff), .ce(ce),
         .st_edges(st_edges), .st_blocked(st_blocked), .st_lost(st_lost), .st_lag_max(st_lag_max), .lag(st_lag));
-    st_ikbd_ce #(.FTW(IK_FTW)) u_ikce (.clk(clk), .rst(rst_b), .clk2(ik_clk2), .ce(ik_ce));
+    st_ikbd_ce #(.FTW(IK_FTW)) u_ikce (.clk(clk), .rst(rst_b), .hold(pause_eff), .clk2(ik_clk2), .ce(ik_ce));
 
     // the DDR2 real-time port c_*: st_mem, and ikbd_rom_ld while it copies (st_mem is idle then, the machine is held)
     wire [26:0] m_c_addr; wire [2:0] m_c_cmd; wire m_c_en, m_c_wdf_wren; wire [127:0] m_c_wdf_data; wire [15:0] m_c_wdf_mask;

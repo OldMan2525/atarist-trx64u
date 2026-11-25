@@ -82,7 +82,7 @@ module tb_st_fdd;
         else hold <= 1'b0;
     end
     wire m_edge;
-    st_ce ce_i (.clk(clk), .rst(rst), .hold(hold), .ce(m_edge), .st_edges(), .st_blocked(), .st_lost(), .st_lag_max(), .lag());
+    st_ce ce_i (.clk(clk), .rst(rst), .hold(hold), .freeze(1'b0), .ce(m_edge), .st_edges(), .st_blocked(), .st_lost(), .st_lag_max(), .lag());
     reg ce_l = 1'b0;
     always @(clk or m_edge) if (!clk) ce_l = m_edge;
     wire mclk = clk & ce_l;

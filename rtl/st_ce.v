@@ -11,6 +11,10 @@
 // keeps real time as long as the stalls take less than (F_base - F_st) / F_base of the time (5.6 % at 34 MHz).
 //   `owed` is the lag of the machine behind real time, in machine clocks (st_lag_max = its maximum).
 //   A debt beyond 2^DW - 1 is dropped and counted (st_lost): the machine then really runs slow.
+// S12 (Opus): `freeze` (the app's Freeze, st_core pause_eff) stops the machine WITHOUT a debt: the ticks of the freeze are not owed.
+// Before, the freeze went in through `hold`: the debt filled to 8.2 ms (st_lost counted the rest) and after the resume the machine ran
+// on every base clock (7.5 % fast) for about 110 ms, so the keyboard ACIA sampled the IKBD's line 7.5 % fast and tore every byte of
+// that time (16x oversampling: data bit 7 is read in bit 6). The debt owed before the freeze stays and is paid after it.
 `timescale 1ns / 1ps
 module st_ce #(
     parameter [31:0] FTW = 32'd4052848999,        // 2^32 * 32.083333 / 34
@@ -19,6 +23,7 @@ module st_ce #(
     input  wire        clk,
     input  wire        rst,
     input  wire        hold,                       // st_mem: do not grant the next machine edge
+    input  wire        freeze,                     // S12: no machine edge, and no tick is owed for it
     output wire        ce,                         // the next base edge is a machine edge
     output reg [31:0]  st_edges = 32'd0,           // machine edges granted
     output reg [31:0]  st_blocked = 32'd0,         // base clocks in which hold stopped an edge that was due
@@ -31,9 +36,9 @@ module st_ce #(
     reg  [DW-1:0] owed = {DW{1'b0}};
     wire [32:0]  sum  = {1'b0, acc} + {1'b0, FTW};
     wire         due  = tick | (|owed);
-    assign ce  = due & ~hold & ~rst;
+    assign ce  = due & ~hold & ~freeze & ~rst;
     assign lag = owed;
-    wire [DW:0]  nxt  = {1'b0, owed} + {{DW{1'b0}}, tick} - {{DW{1'b0}}, ce};
+    wire [DW:0]  nxt  = {1'b0, owed} + {{DW{1'b0}}, tick & ~freeze} - {{DW{1'b0}}, ce};
     always @(posedge clk) begin
         if (rst) begin
             acc <= 32'd0; tick <= 1'b0; owed <= {DW{1'b0}};
@@ -48,7 +53,7 @@ module st_ce #(
                 if (nxt[DW-1:0] > st_lag_max) st_lag_max <= nxt[DW-1:0];
             end
             if (ce) st_edges <= st_edges + 32'd1;
-            if (due & hold) st_blocked <= st_blocked + 32'd1;
+            if (due & hold & ~freeze) st_blocked <= st_blocked + 32'd1;
         end
     end
 endmodule

@@ -17,7 +17,7 @@ module tb_mouse;
     always #6.8 cpu = ~cpu;                              // ~73.5 MHz, unrelated
     reg rst = 1;
     wire clk2, ce2;
-    st_ikbd_ce ce (.clk(clk), .rst(rst), .clk2(clk2), .ce(ce2));
+    st_ikbd_ce ce (.clk(clk), .rst(rst), .hold(1'b0), .clk2(clk2), .ce(ce2));
 
     reg  [7:0] dx = 0, dy = 0; reg [2:0] btn = 0; reg tgl = 0; reg [2:0] cfg = 0;
     wire [24:0] pm; wire [15:0] words, sats;

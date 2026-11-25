@@ -31,7 +31,7 @@ module st_rt #(
     output wire [17:0] c_lag_max, c_lag
 );
     localparam [26:0] BASE = 27'h0000000, TOS_BASE = 27'h0200000, CART_BASE = 27'h0220000;   // 8 MB DDR2 model
-    st_ce #(.FTW(FTW)) cegen (.clk(clk), .rst(rst), .hold(hold), .ce(ce), .st_edges(c_edges), .st_blocked(c_blocked),
+    st_ce #(.FTW(FTW)) cegen (.clk(clk), .rst(rst), .hold(hold), .freeze(1'b0), .ce(ce), .st_edges(c_edges), .st_blocked(c_blocked),
         .st_lost(c_lost), .st_lag_max(c_lag_max), .lag(c_lag));
 
     wire ui_rst, calib;
