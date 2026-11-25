@@ -336,11 +336,11 @@ module st_core #(
 
     // ------------------------------------------------------------------------------------------------ keys, joysticks, mouse
     wire [119:0] kbd_matrix_raw;
-    wire [63:0] kl_use, kl_lat;
+    wire [63:0] kl_use, kl_lat, kl_keys;
     // S12 (25 Nov 2026): the user types on a US keyboard with the UK EmuTOS image: both settings give the UK table until a US TOS and the hybrid / positional
     // toggles exist (the app setting `Keyboard layout` is kept, kc_s2[0] is unused for now).
-    st_klatch u_klatch (.clk(clk), .keys(keys_s2), .held(kl_use), .lat(kl_lat));            // S12: a held key keeps the shift it went down with
-    st_keys u_keys (.keys(keys_s2), .restore(rs_s2), .layout(1'b1), .ks_use(kl_use), .ks_lat(kl_lat), .matrix_ext(kbd_matrix_raw));
+    st_klatch u_klatch (.clk(clk), .keys(keys_s2), .kf(kl_keys), .held(kl_use), .lat(kl_lat));            // S12: a held key keeps the shift it went down with
+    st_keys u_keys (.keys(kl_keys), .restore(rs_s2), .layout(1'b1), .ks_use(kl_use), .ks_lat(kl_lat), .matrix_ext(kbd_matrix_raw));
     st_kdelay u_kdelay (.clk(clk), .hold(pause_eff), .m_in(kbd_matrix_raw), .m_out(kbd_matrix));   // S12: the shift lines go before the key (st_keys.v)
     st_joy  u_joy  (.joy1(j1_s2), .joy2(j2_s2), .cfg(jc_s2[1:0]), .joy_mouse(joy_mouse), .joy_stick(joy_stick),
                     .ste_pad0(ste_pad0), .ste_pad1(ste_pad1));
