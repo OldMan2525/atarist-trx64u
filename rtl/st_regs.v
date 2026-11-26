@@ -17,13 +17,14 @@
 //   0A1 MEM_CFG  b1:0 ST RAM 0 = 512 KB, 1 = 1 MB, 2 = 2 MB, 3 = 4 MB
 //   0A2 MACH_CFG b0 STe, b1 Mega STe (16 MHz), b2 Blitter in ST mode, b3 SM124 monochrome monitor, b4 PSG stereo,
 //                b5 narrow border (TOS_CONTROL_BORDER, default 1), b6 mono 60 Hz mode (0 = 71 Hz), b7 crop (blank the border)
-//   0A3 MISC_CFG b0 the TOS is a 192 KB image (seen at $FC0000), b1 a cartridge image is in the window ($FA0000), b2 STe enhanced joystick ports
+//   0A3 MISC_CFG b0 the TOS is a 192 KB image (seen at $FC0000), b1 a cartridge image is in the window ($FA0000), b2 STe enhanced joystick ports, b3 Viking card (S14)
 //   0A4 FLOPPY_CFG b1:0 menu write protect, drive B / A (cfg_fdc_wp = menu | the image's read-only flag)
 //   (a write to CTRL, MEM_CFG..FLOPPY_CFG copies all configuration into the core: one commit toggle)
 //   0A5 KEY_CFG b0 keyboard layout 0 US / 1 UK   0A6 MOUSE_CFG b2:0 (b0 registers' DY counts up, b1 invert X, b2 swap buttons)
 //   0A7 JOY_CFG b1:0 (b0 swap the host's joystick ports, b1 port 0 off) A   (no commit: quasi static)
 //   0A8 STATUS (R) b0 hold b1 running b2 paused (Freeze: machine held, every DDR2 access it began is done) b3 IKBD ROM loaded
 //                  b4 IKBD ROM blank (the app did not put it in the window) b5 IKBD ROM load timed out b6 IKBD held in reset
+//                  b7 the Viking card's picture is active (S14: atarist_m65 viking_hdmi)
 //   0AA-0AB FRAMES (R, 16 bit: frames reported by the frame writer) A   0AC FB_LATEST (R) b7 valid, b1:0 buffer A
 //   0AF FRAME_SEQ (R, 8 bit) A   0B0-0B1 FB_OVERRUNS (R, lines lost) A   0B2-0B3 SHORT_LINES (R)   0B4-0B5 IKBD_SUM (R, byte sum of the loaded ROM)
 //   0B8 STAT_SEL (RW) A   0BC-0BF STAT_VAL (R, 32 bit, the selected counter) A

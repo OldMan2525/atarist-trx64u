@@ -13,13 +13,16 @@
 #define AS_MACH_MONO    0x08
 #define AS_MACH_NARROW  0x20
 #define AS_MACH_CROP    0x80
-#define AS_MISC_CFG     0x0A3   // b0 the TOS is a 192 KB image (seen at $FC0000), b1 a cartridge image is in the window, b2 STe enhanced joystick ports
+#define AS_MISC_CFG     0x0A3   // b0 the TOS is a 192 KB image (seen at $FC0000), b1 a cartridge image is in the window, b2 STe enhanced joystick ports, b3 Viking card
 #define AS_MISC_TOS192  0x01    // written by the release hook (no setting owns this register: the size of the loaded file decides)
 #define AS_FLOPPY_CFG   0x0A4   // b1:0 menu write protect, drive B / A (the image's own read-only flag is in the drive's RO register)
 #define AS_KEY_CFG      0x0A5   // b0 keyboard layout 0 US / 1 UK (written at once, no commit)
 #define AS_MOUSE_CFG    0x0A6   // b0 the registers' DY counts up (inverts Y), b1 invert X, b2 swap the buttons (no commit)
 #define AS_JOY_CFG      0x0A7   // b0 swap the host's joystick ports, b1 port 0 off (no commit)
-#define AS_STATUS       0x0A8   // R b0 hold b1 running b2 PAUSED (Freeze) b3 IKBD ROM loaded b4 IKBD ROM blank b5 IKBD load timed out b6 IKBD held in reset
+#define AS_STATUS       0x0A8   // R b0 hold b1 running b2 PAUSED (Freeze) b3 IKBD ROM loaded b4 IKBD ROM blank b5 IKBD load timed out b6 IKBD held in reset b7 Viking picture
+#define AS_ST_VIKING    0x80
+#define AS_W_VIKRAM     0x900000u   // S14: the Viking card's RAM, 256 KB (st_mem VIK_BASE word 0x0C80000)
+#define AS_W_VFB        0xA00000u   // S14: the Viking picture, 1280 x 1024 RGB565 = 0x280000 bytes, one buffer (st_vfb VB)
 #define AS_ST_PAUSED    0x04
 #define AS_ST_IKBD_OK   0x08
 #define AS_ST_IKBD_BLANK 0x10
