@@ -10,7 +10,7 @@
 #   bash ~/atarist-sim/scripts/s12.sh stick      the copy list for the USB stick
 #   bash ~/atarist-sim/scripts/s12.sh regs       the crop defaults in the work repo and in the TRX tree, side by side
 #   bash ~/atarist-sim/scripts/s12.sh bench      step 1 (Opus): sim/s12/tb_ikpause.v (Freeze vs the IKBD -> ACIA link, MegaST's acia.v) in its
-#                                                 3 modes (0 must PASS, 1 and 2 must FAIL), then the s5 / s7 / s8 / s3 benches of st_ce / st_ikbd_ce (~10 min)
+#                                                 3 modes (0 must PASS, 1 and 2 must FAIL), tb_kdelay (keyboard v2) and its control, then the s5 / s7 / s8 / s3 benches (~10 min)
 # Idempotent. Never puts a ROM, .mem, image or frame into any repo.
 set -euo pipefail
 PLAN=${PLAN:-$HOME/atarist-sim}
@@ -75,6 +75,14 @@ stage_bench() {
   grep -q "MODE=1: FAIL" "$out/ikp1.log" || fatal "negative control MODE=1 (old wiring) passed: the bench does not see the defect"
   grep -q "MODE=2: FAIL" "$out/ikp2.log" || fatal "negative control MODE=2 (IKBD held, debt kept) passed"
   echo "bench: tb_ikpause: fix PASS, both controls FAIL: OK"
+  local b
+  for b in 0 1; do
+    iverilog -g2012 -P tb_kdelay.BYP=$b -o "$out/kd$b" "$PLAN/sim/s12/tb_kdelay.v" "$PLAN/rtl/st_keys.v" > "$out/kdiv$b.log" 2>&1 || fatal "iverilog tb_kdelay BYP=$b"
+    vvp -n "$out/kd$b" > "$out/kd$b.log" 2>&1 || true
+  done
+  grep -q "kdelay bench: .* PASS" "$out/kd0.log" || { tail -3 "$out/kd0.log"; fatal "tb_kdelay does not pass"; }
+  grep -q "FAIL" "$out/kd1.log" || fatal "tb_kdelay control BYP=1 passed: the bench does not see the release order"
+  echo "bench: tb_kdelay: $(grep -o '[0-9]* scenarios, PASS' "$out/kd0.log"), control FAIL: OK"
   for b in s5 s7 s8; do bash "$PLAN/scripts/$b.sh" bench 2>&1 | tail -2 | sed "s/^/$b: /"; done
   bash "$PLAN/scripts/s3.sh" bench_iv 2>&1 | tail -2 | sed "s/^/s3: /"
 }
@@ -87,7 +95,7 @@ stage_commit() {
   git add "$D" coreapp/cores/atarist.cc coreapp/cores/atarist_regs.h tests/coreapp/test_atarist.cc
   git add tests/coreapp/golden
   if git diff --cached --quiet; then echo "commit: nothing to commit ($(git log --oneline -1))"; return 0; fi
-  local msg="${MSG:-S12: Freeze holds the IKBD with the machine and leaves no clock debt (stuck key after the menu)}"
+  local msg="${MSG:-S12: keyboard v2 (the 2f35c1c5 mapping) with the Freeze fix; Border back to Narrow}"
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet \
     -m "$msg" \
     -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
