@@ -218,7 +218,7 @@ static const Setting settings[] = {
     { "Machine (at next reset)", machine_names, 2, 0, WHEN_RESET, 0, &b_mach, 0, 0, 0, 0, "Machine" },
     { "Screen type (at next reset)", screen_names, 2, 0, WHEN_RESET, 0, &b_mono, 0, 0, 0, 0, "Screen type" },
     { "Blitter in ST mode (at next reset)", off_on, 2, 0, WHEN_RESET, 0, &b_blit, 0, 0, 0, 0, "Blitter in ST mode" },
-    { "Border (at next reset)", border_names, 3, 2, WHEN_RESET, 0, &b_border, 0, 0, 0, 0, "Border" },
+    { "Border (at next reset)", border_names, 3, 0, WHEN_RESET, 0, &b_border, 0, 0, 0, 0, "Border" },
     { "Floppy write protect (next reset)", no_yes, 2, 0, WHEN_RESET, 0, &b_fwp, 0, 0, 0, 0, "Floppy write protect" },
     { "Keyboard layout", layout_names, 2, 0, WHEN_LIVE, 0, &b_key, 0, "input" },
     { "Joystick ports", joy_names, 2, 0, WHEN_LIVE, 0, &b_joy, 0, "input" },
