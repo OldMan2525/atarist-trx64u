@@ -17,7 +17,10 @@
 // Keypad keys (* + ( ) ) are used where the ST has them, they do not depend on the layout. Layout dependent: " # @ pound ^ \ .
 // The C64 has no Help, Undo, Delete, Insert, F9, F10: RUN/STOP = Undo, C= + RUN/STOP = Help, C= + F1 = F9, C= + F3 = F10,
 // shift + DEL = Insert, RESTORE = Delete (so CTRL + C= + RESTORE is the ST's Ctrl + Alt + Del warm reset, done by TOS),
-// left-arrow = Esc, CTRL = Control, C= = Alternate (held back while a C= layer key is used), HOME = ClrHome (shift = Clr).
+// left-arrow = Esc, CTRL = Control, C= = Alternate (held back while a C= layer key is used), HOME = ClrHome (shift + HOME: ClrHome as well, without the
+// ST shift). Placeholders (S12, 24 Nov): shift + 0 and shift + RESTORE make a plain 'x' (the C64 keycaps have no symbol there).
+// S12: st_kdelay (below, same file) sits between this table and the IKBD: the ST shift lines (and Alternate) go out at once, every other key
+// follows only after the shift lines have been quiet for T, so the IKBD's matrix scan always sees the shift state BEFORE the key.
 // The table is one function (ent) so that S12 can correct a position after the board test; tb_keys.v checks every printed symbol
 // for both layouts against an independent character model of the two ST keymaps.
 `timescale 1ns / 1ps
@@ -25,6 +28,8 @@ module st_keys (
     input  wire [63:0]  keys,
     input  wire         restore,
     input  wire         layout,
+    input  wire [63:0]  ks_use,        // S12: per key: 1 = the key is held, use the shift state latched when it went down (st_klatch); 0 = the live shift
+    input  wire [63:0]  ks_lat,
     output wire [119:0] matrix_ext
 );
     localparam [6:0] NONE = 7'd127;
@@ -48,7 +53,7 @@ module st_keys (
         begin
             p = NONE; m = N;
             case (i)
-            6'd0:  begin p = s ? K_INS : K_BS; m = s ? U : N; end                    // DEL / INST
+            6'd0:  begin p = s ? K_X : K_BS; m = s ? U : N; end                      // DEL / S12: shift + DEL = placeholder x (was Insert)
             6'd1:  p = K_RET;
             6'd2:  begin p = s ? K_LT : K_RT; m = s ? U : N; end                     // CRSR RT / LT
             6'd3:  begin p = s ? K_F8 : K_F7; m = s ? U : N; end
@@ -69,7 +74,9 @@ module st_keys (
             6'd27: begin if (s) begin p = K_KPLP; m = U; end else p = K_8; end        // 8 / (
             6'd28: p = K_B;   6'd29: p = K_H;  6'd30: p = K_U;  6'd31: p = K_V;
             6'd32: begin if (s) begin p = K_KPRP; m = U; end else p = K_9; end        // 9 / )
-            6'd33: p = K_I;   6'd34: p = K_J;  6'd35: p = K_0;  6'd36: p = K_M;  6'd37: p = K_K;  6'd38: p = K_O;  6'd39: p = K_N;
+            6'd33: p = K_I;   6'd34: p = K_J;
+            6'd35: begin if (s) begin p = K_X; m = U; end else p = K_0; end          // 0 / S12: shift + 0 = placeholder x (the C64 keycap has no symbol)
+            6'd36: p = K_M;  6'd37: p = K_K;  6'd38: p = K_O;  6'd39: p = K_N;
             6'd40: begin p = K_KPPLUS; m = s ? U : N; end                             // +
             6'd41: p = K_P;   6'd42: p = K_L;
             6'd43: p = K_MINUS;                                                       // -
@@ -77,15 +84,20 @@ module st_keys (
             6'd45: begin                                                              // : / [
                        if (s) begin p = K_LBR; m = U; end else begin p = K_SEMI; m = F; end
                    end
-            6'd46: begin p = lay ? K_APO : K_2; m = F; end                            // @ (UK shift + ', US shift + 2)
+            6'd46: begin                                                              // @ / S12: shift + @ = placeholder x
+                       if (s) begin p = K_X; m = U; end else begin p = lay ? K_APO : K_2; m = F; end   // @ (UK shift + ', US shift + 2)
+                   end
             6'd47: p = K_COMMA;                                                       // , / <
-            6'd48: begin if (lay) begin p = K_3; m = F; end else begin p = K_BSL; m = U; end end   // pound (UK shift + 3; US: backslash)
-            6'd49: begin p = K_KPMUL; m = s ? U : N; end                              // *
+            6'd48: begin                                                              // pound / S12: shift + pound = placeholder x
+                       if (s) begin p = K_X; m = U; end
+                       else if (lay) begin p = K_3; m = F; end else begin p = K_BSL; m = U; end   // pound (UK shift + 3; US: backslash)
+                   end
+            6'd49: begin p = s ? K_X : K_KPMUL; m = s ? U : N; end                    // * / S12: shift + * = placeholder x
             6'd50: begin if (s) begin p = K_RBR; m = U; end else p = K_SEMI; end      // ; / ]
-            6'd51: p = K_HOME;
+            6'd51: begin p = s ? K_X : K_HOME; m = s ? U : N; end                              // HOME / S12: shift + HOME = ClrHome without the ST shift (Shift+ClrHome makes '7' in a text field)
             6'd52: p = NONE;                                                          // RSHIFT: below
-            6'd53: p = K_EQ;                                                          // =
-            6'd54: begin p = K_6; m = F; end                                          // up-arrow = ^ (shift + 6)
+            6'd53: begin p = s ? K_X : K_EQ; m = s ? U : N; end                      // = / S12: shift + = placeholder x (was +)
+            6'd54: begin if (s) begin p = K_X; m = U; end else begin p = K_6; m = F; end end   // up-arrow = ^ (shift + 6) / S12: shifted = placeholder x (pi later)
             6'd55: p = K_SLASH;                                                       // / / ?
             6'd56: p = K_1;
             6'd57: p = K_ESC;                                                         // left-arrow
@@ -104,6 +116,7 @@ module st_keys (
     endfunction
 
     wire sh      = keys[15] | keys[52];
+    wire [63:0] sn = (ks_use & ks_lat) | (~ks_use & {64{sh}});   // the shift each key is read with
     wire cbm     = keys[61];
     wire lay_act = cbm & (keys[63] | keys[4] | keys[5]);     // C= + RUN/STOP, F1, F3
     reg  [119:0] stv;
@@ -113,7 +126,7 @@ module st_keys (
     always @(*) begin
         stv = 120'd0; sup = 1'b0; frc = 1'b0;
         for (n = 0; n < 64; n = n + 1) begin
-            e = ent(n[5:0], sh, layout);
+            e = ent(n[5:0], sn[n], layout);
             if (lay_act && n == 63) e = {N, K_HELP};
             if (lay_act && n == 4)  e = {N, K_F9};
             if (lay_act && n == 5)  e = {N, K_F10};
@@ -123,10 +136,80 @@ module st_keys (
                 if (e[8:7] == F) frc = 1'b1;
             end
         end
-        if (restore) stv[K_DEL] = 1'b1;
+        if (restore) begin
+            if (sh) begin stv[K_X] = 1'b1; sup = 1'b1; end                       // S12: shift + RESTORE = placeholder x (no Delete)
+            else stv[K_DEL] = 1'b1;
+        end
         stv[K_LSH] = (keys[15] & ~sup) | frc;
         stv[K_RSH] = keys[52] & ~sup;
         stv[K_ALT] = cbm & ~lay_act;
     end
     assign matrix_ext = ~stv;
+endmodule
+
+
+// S12 (25 Nov 2026): the shift state a key is read with is the one it had when the key went down (st_klatch). Without this, letting go of the
+// C64 shift before the key (shift + ':' = '[', shift up, key still down) changed the key's meaning to ':' while it was held: a second character.
+module st_klatch (
+    input  wire         clk,
+    input  wire [63:0]  keys,
+    output wire [63:0]  held,
+    output wire [63:0]  lat
+);
+    wire        sh = keys[15] | keys[52];
+    reg  [63:0] kq = 64'd0, ls = 64'd0;
+    assign held = keys & kq;                        // held for at least one clock: the latched shift is valid
+    assign lat = ls;
+    wire [63:0] s_eff = (held & ls) | (~held & {64{sh}});
+    always @(posedge clk) begin
+        kq <= keys;
+        ls <= (keys & s_eff) | (~keys & ls);
+    end
+endmodule
+
+
+// S12 (25 Nov 2026): the order of events at the IKBD. The HD6301 firmware scans the matrix at its own pace and reports the changes of one scan in
+// its scan order, so changing a modifier and a key in the same clock sometimes gave TOS the key with the old shift (shift + 7 = @, shift + INS = 0,
+// shift + pound = ~). Rules here (T = 40 ms, a guess: several scans of the firmware; raise it if shifted symbols are still intermittent):
+//   * a key that goes up is released at once (a release makes no character, and the old key must be gone before the shift changes);
+//   * a change of the modifier lines (LSHIFT, RSHIFT, Alternate) waits until T after a release that came with it, and the keys that go down
+//     (new or changed) wait T after any modifier change;
+//   * without a modifier change a key goes down at once;
+//   * while `hold` (Freeze: the app menu is open) the inputs stay as they were: a key (C= = Alternate) let go while the machine stands still was never
+//     seen as released by TOS (board 25 Nov: after the menu hotkey the keyboard was dead until C= was pressed again); the release now happens after the pause.
+module st_kdelay #(
+    parameter integer T = 1400000,                 // base clocks (34.483 MHz): 40.6 ms
+    parameter [6:0]   LSH = 7'd13, RSH = 7'd31, ALT = 7'd22
+) (
+    input  wire         clk,
+    input  wire         hold,                      // the machine is paused (menu open): the keys stay as they were, the release comes after the pause
+    input  wire [119:0] m_in,                      // st_keys: low active
+    output wire [119:0] m_out
+);
+    reg  [119:0] dn_q  = 120'd0;
+    wire [119:0] dn    = hold ? dn_q : ~m_in;
+    always @(posedge clk) dn_q <= dn;
+    wire [119:0] mmask = (120'd1 << LSH) | (120'd1 << RSH) | (120'd1 << ALT);
+    wire [119:0] kd    = dn & ~mmask;              // the keys that should be down
+    wire [2:0]   md    = {dn[ALT], dn[RSH], dn[LSH]};
+    reg  [119:0] vk = 120'd0;                      // the keys as they go out
+    reg  [2:0]   vm = 3'd0;                        // the modifier lines as they go out
+    reg  [20:0]  cnt = 21'd0;
+    wire [119:0] rel = vk & ~kd;
+    always @(posedge clk) begin
+        if (cnt != 21'd0) cnt <= cnt - 21'd1;
+        if (rel != 120'd0) begin
+            vk <= vk & kd;
+            if (md != vm) cnt <= T[20:0];
+        end else if (cnt == 21'd0) begin
+            if (md != vm) begin vm <= md; cnt <= T[20:0]; end
+            else vk <= kd;
+        end
+    end
+    reg [119:0] o;
+    always @(*) begin
+        o = vk;
+        o[LSH] = vm[0]; o[RSH] = vm[1]; o[ALT] = vm[2];
+    end
+    assign m_out = ~o;
 endmodule
