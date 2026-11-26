@@ -159,6 +159,7 @@ module st_core #(
 
     // ------------------------------------------------------------------------------------------------ the machine
     // memory port (clk32 domain, seen by st_mem as the values a flop on the machine clock sees)
+    wire        viking_hdmi;                              // S14: atarist_m65: the card's picture is shown (256 accesses to its RAM after the driver loads)
     wire        mem_clk_8_en, mem_req, mem_we, mem_rom_oe;
     wire [15:0] mem_din, mem_dout, mem_rom_dout;
     wire [23:0] mem_addr, mem_rom_addr;
@@ -198,7 +199,7 @@ module st_core #(
         .init(init_r), .reset_in(rst_in_r),
         .cfg_mem(cfg_mem3), .cfg_ste(mach_b[0]), .cfg_mste(mach_b[1]), .cfg_blitter(mach_b[2]), .cfg_mono(mach_b[3]),
         .cfg_psg_stereo(mach_b[4]), .cfg_narrow_brd(mach_b[5]), .cfg_mde60(mach_b[6]), .cfg_fdc_wp(cfg_fdc_wp),
-        .cfg_viking(1'b0), .cfg_ste_pads(misc_b[2]), .cfg_cubase(1'b0), .cfg_crop(mach_b[7]),
+        .cfg_viking(misc_b[3]), .cfg_ste_pads(misc_b[2]), .cfg_cubase(1'b0), .cfg_crop(mach_b[7]),
         .cfg_real_floppy(1'b0), .cfg_fdc_retry(1'b0),
         .rtc({1'b0, 8'h40, 8'h01, 8'h26, 8'h09, 8'h28, 8'h14, 8'h35, 8'h07}),
         .dio_download(1'b0), .dio_addr(23'd0), .dio_data(16'd0), .dio_strobe(1'b0), .dio_strobe_ack(),
@@ -213,7 +214,7 @@ module st_core #(
         .par_din(8'hFF), .par_dout(), .par_dout_en(), .par_strobe(), .par_busy(1'b1),
         .video_r(video_r), .video_g(video_g), .video_b(video_b), .video_hs(video_hs), .video_vs(video_vs),
         .video_hblank(video_hblank), .video_vblank(video_vblank), .video_ce(video_ce), .video_31khz(video_31khz),
-        .viking_hdmi(), .viking_fb_we(), .viking_fb_addr(), .viking_fb_data(),
+        .viking_hdmi(viking_hdmi), .viking_fb_we(), .viking_fb_addr(), .viking_fb_data(),   // S14: st_vfb mirrors the card's RAM writes instead
         .audio_l(m_audio_l), .audio_r(m_audio_r),
         .floppy_led(floppy_led), .hd_led(),
         .rfd_sel_a(), .rfd_motor(), .rfd_side(), .rfd_dir_in(), .rfd_step(), .rfd_wgate(), .rfd_wdata(),
@@ -303,7 +304,8 @@ module st_core #(
     wire [8:0] pw_y0 = pw_mono ? y0m_s2 : y0c_s2;
 
     wire        pw_frame_tgl, pw_quiet; wire [7:0] pw_latest, pw_seq; wire [15:0] pw_over, pw_short;
-    wire [26:0] a_addr; wire [2:0] a_cmd; wire a_en, a_rdy; wire [127:0] a_data;
+    wire [26:0] a_addr; wire [2:0] a_cmd; wire a_en, a_rdy; wire [127:0] a_data;      // st_pixw
+    wire [26:0] m_addr; wire [2:0] m_cmd; wire m_en, m_rdy; wire [127:0] m_data;      // S14: st_vfb's merge of st_pixw and the card -> st_eport port A
     // the overlay words (bring-up): last RAM word address, last TOS fetch address, stalled accesses, IKBD load flags + frame sequence
     reg [15:0] ov_w0 = 16'd0, ov_w1 = 16'd0;
     always @(posedge clk32) begin
@@ -337,8 +339,14 @@ module st_core #(
         .fb_base(r_fbb), .fb_stride(r_fbs),
         .ui_clk(ui_clk), .ui_rst(ui_rst), .e_addr(a_addr), .e_cmd(a_cmd), .e_en(a_en), .e_rdy(a_rdy), .e_wdf_data(a_data),
         .e_wdf_mask(), .e_wdf_wren());
+    // S14: the Viking card's picture: every write st_mem takes to the card's RAM ($C00000, word 0x600000) -> RGB565 at window 0xA00000
+    wire        vk_w = mem_take & mem_req & mem_we & (mem_addr[23:17] == 7'b0110000);
+    wire [15:0] vk_drops; wire [31:0] vk_writes;
+    st_vfb u_vfb (.clk(clk), .rst(rst_b), .w(vk_w), .ds(mem_ds), .off(mem_addr[16:0]), .din(mem_din), .drops(vk_drops), .writes(vk_writes),
+        .ui_clk(ui_clk), .ui_rst(ui_rst), .p_addr(a_addr), .p_cmd(a_cmd), .p_en(a_en), .p_data(a_data), .p_rdy(a_rdy),
+        .o_addr(m_addr), .o_cmd(m_cmd), .o_en(m_en), .o_data(m_data), .o_rdy(m_rdy));
     st_eport u_eport (
-        .ui_clk(ui_clk), .ui_rst(ui_rst), .a_addr(a_addr), .a_cmd(a_cmd), .a_en(a_en), .a_data(a_data), .a_rdy(a_rdy),
+        .ui_clk(ui_clk), .ui_rst(ui_rst), .a_addr(m_addr), .a_cmd(m_cmd), .a_en(m_en), .a_data(m_data), .a_rdy(m_rdy),
         .b_valid(b_valid), .b_we(b_we), .b_addr(b_addr), .b_data(b_data), .b_ready(b_ready), .b_rdata(b_rdata),
         .e_addr(e_addr), .e_cmd(e_cmd), .e_en(e_en), .e_rdy(e_rdy), .e_wdf_data(e_wdf_data), .e_wdf_mask(e_wdf_mask),
         .e_wdf_wren(e_wdf_wren), .e_rd_valid(e_rd_valid), .rd_data(c_rd_data));
@@ -397,7 +405,7 @@ module st_core #(
         else if (qcnt != 5'd31) qcnt <= qcnt + 5'd1;
         paused_b <= pause_eff && (qcnt == 5'd31);
     end
-    wire [7:0] status = {1'b0, ld_hold, ld_err_to, ld_err_blank, ld_done, paused_b, ~init_r, init_r};
+    wire [7:0] status = {viking_hdmi, ld_hold, ld_err_to, ld_err_blank, ld_done, paused_b, ~init_r, init_r};   // S14: b7 the Viking card's picture is active
 
     (* ASYNC_REG = "TRUE" *) reg [1:0] pd_s = 2'b00;
     always @(posedge sys_clk) pd_s <= {pd_s[0], paused_b};

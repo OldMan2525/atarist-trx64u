@@ -16,6 +16,8 @@
 #include "mousesink.h"
 #include "atarist_regs.h"
 #include "hk_defaults.h"
+#include "regset.h"
+#include "video.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -50,7 +52,8 @@ static const RegBind b_port0  = { AS_JOY_CFG, 0, 2, port0_bytes };
 static const RegBind b_my     = { AS_MOUSE_CFG, 0, 1, 0 };
 static const RegBind b_mx     = { AS_MOUSE_CFG, 1, 1, 0 };
 static const RegBind b_mbtn   = { AS_MOUSE_CFG, 2, 1, 0 };
-// MISC_CFG has no setting: b0 (TOS is 192 KB) follows the file that was loaded, so the release hook writes the register.
+static const RegBind b_vik    = { AS_MISC_CFG, 3, 1, 0 };                   // S14: the Viking card (the release hook keeps it)
+// MISC_CFG b0 (TOS is 192 KB) follows the file that was loaded, so the release hook writes the register; its other bits are the settings' (S14: b3).
 
 static const char *const TOS_KEY = "TOS file (at reload)";
 
@@ -140,6 +143,18 @@ static int op_as_poll(CoreCtx *c, const OpArgs &, OpOut &o)
     static uint32_t last;
     o.more = engines_poll(c);
     uint32_t now = c->io->now_ms();
+    // S14: the Viking card's picture (STATUS b7, set by the core once the driver uses the card) replaces the ST's on the layer
+    static int vik_shown = 0;
+    if (c->started && c->video) {
+        int v = (c->io->rd(AS_STATUS) & AS_ST_VIKING) ? 1 : 0;
+        if (v != vik_shown) {
+            vik_shown = v;
+            c->video->select_picture(v);
+            if (!c->menu_open && !c->frozen) {
+                c->video->show();
+            }
+        }
+    }
     if (c->started && !c->frozen && now - last >= 10000) {
         last = now;
         uint32_t fc = (uint32_t)c->io->rd(AS_FRAMES) | ((uint32_t)c->io->rd(AS_FRAMES + 1) << 8);
@@ -202,7 +217,7 @@ static uint32_t tos_loaded_size(CoreCtx *c)
 // releases the machine comes last: it starts the core's copy of the IKBD ROM.
 static int as_release(CoreCtx *c, char *, int)
 {
-    c->io->wr(AS_MISC_CFG, tos_loaded_size(c) == AS_TOS192_BYTES ? AS_MISC_TOS192 : 0);
+    c->io->wr(AS_MISC_CFG, (uint8_t)(regset_value(c, AS_MISC_CFG) | (tos_loaded_size(c) == AS_TOS192_BYTES ? AS_MISC_TOS192 : 0)));
     c->io->wr(AS_CTRL, 0);
     c->io->mode_reset(false);
     return 0;
@@ -219,6 +234,7 @@ static const Setting settings[] = {
     { "Screen type (at next reset)", screen_names, 2, 0, WHEN_RESET, 0, &b_mono, 0, 0, 0, 0, "Screen type" },
     { "Blitter in ST mode (at next reset)", off_on, 2, 0, WHEN_RESET, 0, &b_blit, 0, 0, 0, 0, "Blitter in ST mode" },
     { "Border (at next reset)", border_names, 3, 0, WHEN_RESET, 0, &b_border, 0, 0, 0, 0, "Border" },
+    { "Viking card (at next reset)", off_on, 2, 0, WHEN_RESET, 0, &b_vik, 0, 0, 0, 0, "Viking card" },   // S14: 1280 x 1024 mono, driver mist_vhi.prg
     { "Floppy write protect", no_yes, 2, 0, WHEN_LIVE, 0, &b_fwp, 0, 0, 0, 0, "Floppy write protect" },   // S12: live (st_core reads FLOPPY_CFG b1:0 through two flops; TOS sees the change as a disk change)
     { "Keyboard layout", layout_names, 2, 0, WHEN_LIVE, 0, &b_key, 0, "input" },
     { "Joystick ports", joy_names, 2, 0, WHEN_LIVE, 0, &b_joy, 0, "input" },
@@ -251,6 +267,9 @@ static CoreDesc make()
     d.machine_info = "Machine,RAM size,Screen type";
     // 640 x 400 RGB565 at scale 2 on 1920 x 1080 (x0 320, y0 140); four buffers 0x80000 apart, the registers say where (PLAN.md S6)
     d.video = { 640, 400, 2, 320, 140, 0x01000000u + AS_W_FB, AS_FB_STRIDE_BYTES, 4, AS_FB_LATEST, AS_FRAME_SEQ, AS_FB_BASE, AS_FB_STRIDE, 2 };
+    // S14: the Viking card's picture, 1280 x 1024 RGB565 at scale 1 (x0 320, y0 28), one buffer that st_vfb keeps current (no flips, no registers)
+    static const VideoDesc vik_video = { 1280, 1024, 1, 320, 28, 0x01000000u + AS_W_VFB, 0, 1, AS_FB_LATEST, AS_FRAME_SEQ, 0, 0, 2, 0, 0 };
+    d.alt_video = &vik_video;
     d.freeze = { AS_STATUS, AS_ST_PAUSED, 200, false };
     d.init = as_init;
     d.release = as_release;

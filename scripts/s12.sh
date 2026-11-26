@@ -97,12 +97,13 @@ stage_bench() {
 stage_commit() {
   [ "$(git -C "$TRX" branch --show-current)" = "$BR" ] || fatal "TRX tree is not on $BR"
   cd "$TRX"
-  local n; n=$(git status --short | grep -v -E " ($D|coreapp/cores/atarist.cc|coreapp/cores/atarist_regs.h|tests/coreapp/test_atarist.cc|tests/coreapp/golden/)" | wc -l || true)
-  [ "$n" = 0 ] || { git status --short | grep -v -E " ($D|coreapp/cores/atarist.cc|coreapp/cores/atarist_regs.h|tests/coreapp/test_atarist.cc|tests/coreapp/golden/)" | head -5; fatal "changes outside $D: remove them (clockInfo.txt and tight_setup_hold_pins.txt in host/ come from s9.sh clk/paths)"; }
+  local n; n=$(git status --short | grep -v -E " ($D|coreapp/cores/atarist.cc|coreapp/cores/atarist_regs.h|tests/coreapp/test_atarist.cc|tests/coreapp/golden/|coreapp/src/video.h|coreapp/src/video.cc)" | wc -l || true)
+  [ "$n" = 0 ] || { git status --short | grep -v -E " ($D|coreapp/cores/atarist.cc|coreapp/cores/atarist_regs.h|tests/coreapp/test_atarist.cc|tests/coreapp/golden/|coreapp/src/video.h|coreapp/src/video.cc)" | head -5; fatal "changes outside $D: remove them (clockInfo.txt and tight_setup_hold_pins.txt in host/ come from s9.sh clk/paths)"; }
   git add "$D" coreapp/cores/atarist.cc coreapp/cores/atarist_regs.h tests/coreapp/test_atarist.cc
   git add tests/coreapp/golden
+  git add coreapp/src/video.h coreapp/src/video.cc 2>/dev/null || true   # S14: the alt-picture front buffer (tools/s14_host.py)
   if git diff --cached --quiet; then echo "commit: nothing to commit ($(git log --oneline -1))"; return 0; fi
-  local msg="${MSG:-S12: floppy disk change for TOS (st_fdwp), write protect live, drive LED = real transfers, UK # and pound swapped}"
+  local msg="${MSG:-S14: Viking card 1280x1024 (st_vfb, st_mem region 3, alt picture), keyboard #/pound revert}"
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet \
     -m "$msg" \
     -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
