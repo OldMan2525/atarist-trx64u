@@ -7,7 +7,7 @@
 #define AS_CTRL         0x0A0   // b0 HOLD (machine in reset; 1 after power-up: the app loads TOS, the IKBD ROM and the images, then writes 0)
 #define AS_HOLD         0x01
 #define AS_MEM_CFG      0x0A1   // [1:0] ST RAM 0 = 512 KB, 1 = 1 MB, 2 = 2 MB, 3 = 4 MB
-#define AS_MACH_CFG     0x0A2   // b0 STe, b1 Mega STe, b2 Blitter in ST mode, b3 SM124 mono monitor, b4 PSG stereo, b5 narrow border (default 1), b6 mono 60 Hz, b7 crop (reset 0xA0 = Hidden since S12)
+#define AS_MACH_CFG     0x0A2   // b0 STe, b1 Mega STe, b2 Blitter in ST mode, b3 SM124 mono monitor, b4 PSG stereo, b5 narrow border (default 1), b6 mono 60 Hz, b7 crop
 #define AS_MACH_ST      0x01
 #define AS_MACH_BLITTER 0x04
 #define AS_MACH_MONO    0x08
