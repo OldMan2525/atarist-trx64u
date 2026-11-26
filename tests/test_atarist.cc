@@ -209,7 +209,7 @@ static void settings()
     CHECK_EQ(regset_value(&c, AS_MACH_CFG), 0x01 | 0x04 | 0x08 | 0x20 | 0x80);         // STe, Blitter, mono, narrow + crop (Hidden)
     set("Border (at next reset)", 1);
     CHECK_EQ(regset_value(&c, AS_MACH_CFG), 0x01 | 0x04 | 0x08);                        // Wide: neither narrow nor crop
-    set("Floppy write protect (next reset)", 1); CHECK_EQ(regset_value(&c, AS_FLOPPY_CFG), 0x03);
+    set("Floppy write protect", 1); CHECK_EQ(regset_value(&c, AS_FLOPPY_CFG), 0x03);
     set("Keyboard layout", 1); CHECK_EQ(regset_value(&c, AS_KEY_CFG), 0x01);
     set("Joystick ports", 1); CHECK_EQ(regset_value(&c, AS_JOY_CFG), 0x01);
     set("Joystick port 0", 1); CHECK_EQ(regset_value(&c, AS_JOY_CFG), 0x03);

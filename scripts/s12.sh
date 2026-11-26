@@ -83,6 +83,13 @@ stage_bench() {
   grep -q "kdelay bench: .* PASS" "$out/kd0.log" || { tail -3 "$out/kd0.log"; fatal "tb_kdelay does not pass"; }
   grep -q "FAIL" "$out/kd1.log" || fatal "tb_kdelay control BYP=1 passed: the bench does not see the release order"
   echo "bench: tb_kdelay: $(grep -o '[0-9]* scenarios, PASS' "$out/kd0.log"), control FAIL: OK"
+  for b in 0 1; do
+    iverilog -g2012 -P tb_fdwp.CTL=$b -o "$out/fw$b" "$PLAN/sim/s12/tb_fdwp.v" "$PLAN/rtl/st_fdwp.v" > "$out/fwiv$b.log" 2>&1 || fatal "iverilog tb_fdwp CTL=$b"
+    vvp -n "$out/fw$b" > "$out/fw$b.log" 2>&1 || true
+  done
+  grep -q "fdwp bench (CTL=0): .* PASS" "$out/fw0.log" || { tail -4 "$out/fw0.log"; fatal "tb_fdwp does not pass"; }
+  grep -q "FAIL" "$out/fw1.log" || fatal "tb_fdwp control CTL=1 passed"
+  echo "bench: tb_fdwp: $(grep -o '[0-9]* checks, 0 errors, PASS' "$out/fw0.log"), control FAIL: OK"
   for b in s5 s7 s8; do bash "$PLAN/scripts/$b.sh" bench 2>&1 | tail -2 | sed "s/^/$b: /"; done
   bash "$PLAN/scripts/s3.sh" bench_iv 2>&1 | tail -2 | sed "s/^/s3: /"
 }
@@ -95,7 +102,7 @@ stage_commit() {
   git add "$D" coreapp/cores/atarist.cc coreapp/cores/atarist_regs.h tests/coreapp/test_atarist.cc
   git add tests/coreapp/golden
   if git diff --cached --quiet; then echo "commit: nothing to commit ($(git log --oneline -1))"; return 0; fi
-  local msg="${MSG:-S12: keyboard v2 (the 2f35c1c5 mapping) with the Freeze fix; Border back to Narrow}"
+  local msg="${MSG:-S12: floppy disk change for TOS (write-protect line: empty drive, 200 ms after a mount), write protect live}"
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet \
     -m "$msg" \
     -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

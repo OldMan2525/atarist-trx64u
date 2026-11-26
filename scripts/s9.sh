@@ -18,7 +18,7 @@ BR=atarist-core
 D=cores/atarist
 BD=build_mono_atarist
 OUT=$PLAN/s9_out
-OWN="st_core st_regs st_eport st_mem st_ce st_ikbd_ce ikbd_rom_ld st_pixw st_font5x7 st_fdd st_afifo_rr st_keys st_joy st_mouse st_audio layer2_atarist"
+OWN="st_core st_regs st_eport st_mem st_ce st_ikbd_ce ikbd_rom_ld st_pixw st_font5x7 st_fdd st_afifo_rr st_keys st_joy st_mouse st_audio st_fdwp layer2_atarist"
 fatal() { echo "FATAL: $*"; exit 1; }
 mkdir -p "$OUT"
 

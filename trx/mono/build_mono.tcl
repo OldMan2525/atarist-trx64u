@@ -53,7 +53,7 @@ foreach f {wf1772ip_pkg wf1772ip_am_detector wf1772ip_control wf1772ip_crc_logic
 # the ST's own RTL (S3-S9)
 set st_own [list $st/rtl/st_core.v $st/rtl/st_regs.v $st/rtl/st_eport.v $st/rtl/st_mem.v $st/rtl/st_ce.v $st/rtl/st_ikbd_ce.v \
   $st/rtl/ikbd_rom_ld.v $st/rtl/st_pixw.v $st/rtl/st_font5x7.v $st/rtl/st_fdd.v $st/rtl/st_afifo_rr.v $st/rtl/st_keys.v $st/rtl/st_joy.v \
-  $st/rtl/st_mouse.v $st/rtl/st_audio.v]
+  $st/rtl/st_mouse.v $st/rtl/st_audio.v $st/rtl/st_fdwp.v]
 puts "=== S9: [llength $st_v] MegaST Verilog files, [llength $st_vhdl] VHDL, [llength $st_own] own RTL files"
 
 # Gideon's VHDL (the host's)
