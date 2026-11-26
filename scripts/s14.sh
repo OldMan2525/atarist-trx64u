@@ -67,6 +67,15 @@ PY
   cat "$PLAN/s14_out/megast-s14.patch"
 }
 
+stage_cmppatch() {                                  # the committed patch against the one the VM made (headers aside): whitespace lost in the paste?
+  local a="$PLAN/s14_out/megast-s14.patch" b="$PLAN/patches/megast-s14.patch"
+  [ -f "$a" ] && [ -f "$b" ] || fatal "need both $a and $b"
+  if diff <(grep -v '^[-+]\{3\} ' "$a") <(grep -v '^[-+]\{3\} ' "$b") >/dev/null; then echo "cmppatch: identical: OK"
+  else diff <(grep -v '^[-+]\{3\} ' "$a") <(grep -v '^[-+]\{3\} ' "$b") | head -6; echo "cmppatch: DIFFERENT: cp $a $b"; fi
+  local f; f=$(find "$TRX" -path "*st_src*" -name atarist_m65.sv 2>/dev/null | head -1 || true)
+  grep -n "viking_enable" "$f" | grep -n "ram_a" | head -3 | sed 's/^/ram_en: /'
+}
+
 stage_host() {
   python3 -I "$PLAN/tools/s14_host.py" "$TRX"
   git -C "$TRX" diff --stat -- coreapp/src/video.h coreapp/src/video.cc | tail -1
@@ -77,5 +86,6 @@ case "${1:-}" in
   bench) mkdir -p "$PLAN/s14_out"; stage_bench;;
   host) stage_host;;
   mkpatch) mkdir -p "$PLAN/s14_out"; stage_mkpatch;;
-  *) echo "usage: s14.sh info|bench|mkpatch|host"; exit 2;;
+  cmppatch) stage_cmppatch;;
+  *) echo "usage: s14.sh info|bench|mkpatch|cmppatch|host"; exit 2;;
 esac
