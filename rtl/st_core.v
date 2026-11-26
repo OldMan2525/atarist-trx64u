@@ -183,7 +183,14 @@ module st_core #(
     wire [15:0] sdram_dq_nc;
 
     wire [2:0]  cfg_mem3 = {1'b0, mem_b[1:0]};
-    wire [1:0]  cfg_fdc_wp = flp_b[1:0] | img_wp;
+    // S12 (Opus): the write-protect line per drive, as TOS sees it in the controller's status (MegaST's fdc1772: `fd_writeprot =
+    // img_wp[fdn]`, status bit 6 on type-1 and write commands). TOS notices a disk change ONLY through this line (its VBL polls it);
+    // MegaST's fdc1772 has no disk-change signal (upstream's later `wpc_busy`), so the running ST never saw a swap made in the menu.
+    // Now, as a real drive: protected while the drive is empty, and for 200 ms of machine time after every mount or eject (st_fdd's
+    // `img_mounted` pulse, or a change of the app's `present`); the menu's write protect is live (r_flp through two flops, no reset).
+    // st_fdwp.v; bench sim/s12/tb_fdwp.v.
+    wire [1:0]  cfg_fdc_wp;
+    st_fdwp u_fdwp (.clk(clk), .ce(ce), .flp_wp(r_flp[1:0]), .present(r_present), .img_mounted(img_mounted), .img_wp(img_wp), .wp(cfg_fdc_wp));
 
     atarist_m65 #(.BRAM_MEM(2), .IKBD_EXT_LOAD(1)) machine (
         .clk_32(clk32), .clk_96(clk32), .clk_2(clk2),
