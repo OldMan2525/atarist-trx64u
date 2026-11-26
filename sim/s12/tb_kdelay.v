@@ -53,9 +53,10 @@ module tb_kdelay;
         scen("shift+CRSR dn",  64'd1 << 15, 64'd1 << 7,  97, 1'b0);     // Up
         scen("shift+CRSR rt",  64'd1 << 15, 64'd1 << 2,  99, 1'b0);     // Left
         scen("shift+0 = x",    64'd1 << 15, 64'd1 << 35, 47, 1'b0);
-        // F mode: the key alone makes the shift (up arrow = shift + 6, pound = shift + 3, @ = shift + ')
+        // F mode: the key alone makes the shift (up arrow = shift + 6, @ = shift + ')
         scen("up arrow = ^",   64'd0, 64'd1 << 54, 57, 1'b1);
-        scen("pound",          64'd0, 64'd1 << 48, 42, 1'b1);
+        scen("pound key = #",  64'd0, 64'd1 << 48, 92, 1'b0);     // S12 user: # and pound swapped (UK: the # key, no shift)
+        scen("shift+3 = pound", 64'd1 << 15, 64'd1 << 8, 42, 1'b1); // shift + 3 on the ST, the shift is held already
         scen("@",              64'd0, 64'd1 << 46, 94, 1'b1);
         // N mode: shift held, then a letter: no delay beyond a few clocks
         keys = 64'd1 << 15; wait_clks(3 * T); keys = (64'd1 << 15) | (64'd1 << 10); wait_clks(4);
