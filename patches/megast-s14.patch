@@ -1,0 +1,31 @@
+diff -ruN orig/CORE/verilog/atarist_m65.sv new/CORE/verilog/atarist_m65.sv
+--- orig/CORE/verilog/atarist_m65.sv	2026-11-26 09:41:15.745007918 +0000
++++ new/CORE/verilog/atarist_m65.sv	2026-11-26 09:41:15.749025816 +0000
+@@ -397,7 +397,8 @@
+ wire       mste          = cfg_mste;
+ wire       steroids      = cfg_ste && cfg_mste && !BRAM_MEM;  // a STE on steroids (needs the SDRAM)
+ wire       cubase_enable = cfg_cubase;
+-wire       viking_en     = cfg_viking && !BRAM_MEM;    // the Viking card needs the SDRAM
++// TRX64U (BRAM_MEM = 2, S14): the card's RAM is on the external port (st_mem region 3) and its picture is made from the writes (st_vfb)
++wire       viking_en     = cfg_viking && (BRAM_MEM != 1);    // the Viking card needs the SDRAM or the external port
+ wire       narrow_brd    = cfg_narrow_brd;
+ wire       mde60         = cfg_mde60;
+ 
+@@ -1452,7 +1453,7 @@
+ 
+ // ----------------- RAM address --------------
+ wire [23:1] sdram_address = (cpu_cycle & dio_download) ? dio_addr[23:1] :
+-                            (viking_cycle & viking_active & viking_read) ? viking_vaddr : ram_a;
++                            (viking_cycle & viking_active & viking_read & (BRAM_MEM != 2)) ? viking_vaddr : ram_a;
+ 
+ wire        ram_en = (MEM512K & ram_a[23:19] == 5'b00000) ||
+                      (MEM1M   & ram_a[23:20] == 4'b0000)  ||
+@@ -1465,7 +1466,7 @@
+ 
+ // ----------------- RAM read -----------------
+ wire sdram_req = (cpu_cycle & dio_download) ? data_wr :
+-                 (viking_cycle & viking_active & viking_read) ? 1'b1 :
++                 (viking_cycle & viking_active & viking_read & (BRAM_MEM != 2)) ? 1'b1 :
+                  (ram_req & ram_en);
+ 
+ // ----------------- RAM write -----------------
