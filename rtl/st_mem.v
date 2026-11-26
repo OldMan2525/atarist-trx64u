@@ -30,6 +30,7 @@
 //   ST RAM    4 MB  $000000-$3FFFFF  word 0x000000-0x1FFFFF  -> BASE
 //   TOS     256 KB  $E00000-$E3FFFF  word 0x700000-0x71FFFF  -> TOS_BASE
 //   cartridge 128 KB $FA0000-$FBFFFF word 0x7D0000-0x7DFFFF  -> CART_BASE
+//   Viking  256 KB  $C00000-$C3FFFF  word 0x600000-0x61FFFF  -> VIK_BASE (S14; region 3, RAM: written; gstmcu decodes it only with the card on)
 //   anything else: reads give $FFFF, writes are dropped (as st_mem_model.v). Writes to TOS/cartridge are dropped too (ROM_WR = 0);
 //   st_rowr counts them (st_mem_model.v would store them).
 // Byte order in the DDR2: the word is stored big endian (byte 2w = high byte), so a file copied verbatim by the application is what
@@ -88,6 +89,7 @@ module st_mem #(
     parameter [26:0] BASE      = 27'h0800000,     // DDR2 word address of ST RAM word 0 (byte 0x1000000: the core's window starts there)
     parameter [26:0] TOS_BASE  = 27'h0A00000,     // + 4 MB: TOS (256 KB, loaded to $E00000)
     parameter [26:0] CART_BASE = 27'h0A20000,     // + 256 KB: cartridge (128 KB, $FA0000)
+    parameter [26:0] VIK_BASE  = 27'h0C80000,     // S14: Viking card RAM (256 KB, $C00000), window byte 0x900000 (after DF1)
     parameter        ROM_WR    = 0                // 1: writes to TOS / cartridge are stored (as st_mem_model.v)
 ) (
     input  wire        clk,                       // the ungated base clock
@@ -154,11 +156,12 @@ module st_mem #(
         end
     end
 
-    function [23:0] dec(input [23:0] a);          // {none, region(2), offset(21)}: region 0 RAM, 1 TOS, 2 cartridge
+    function [23:0] dec(input [23:0] a);          // {none, region(2), offset(21)}: region 0 RAM, 1 TOS, 2 cartridge, 3 Viking RAM
         begin
             if (a[23:21] == 3'b000)          dec = {1'b0, 2'b00, a[20:0]};
             else if (a[23:17] == 7'b0111000) dec = {1'b0, 2'b01, 4'b0000, a[16:0]};
             else if (a[23:16] == 8'h7D)      dec = {1'b0, 2'b10, 5'b00000, a[15:0]};
+            else if (a[23:17] == 7'b0110000) dec = {1'b0, 2'b11, 4'b0000, a[16:0]};
             else                             dec = {1'b1, 23'd0};
         end
     endfunction
@@ -196,7 +199,7 @@ module st_mem #(
     reg        pf_chk = 1'b0;                     // look at the next line (prefetch) in the clock after a hit
     reg        held_seen = 1'b0;
 
-    wire       r_ro = (r_lin[22:21] != 2'b00);
+    wire       r_ro = (r_lin[22:21] == 2'b01) | (r_lin[22:21] == 2'b10);   // TOS, cartridge (S14: Viking RAM is RAM)
     wire [19:0] r_line = r_lin[22:3];
     wire [2:0]  r_w    = r_lin[2:0];
 
@@ -220,7 +223,7 @@ module st_mem #(
     wire        nxt_cached = tag_nq[TW-1] & (tag_nq[TW-2:0] == nxt_line[19:IW]);
     // the line after the last one of a region is none
     wire        nxt_valid_addr = (r_lin[22:21] == 2'b00) ? (r_lin[20:3] != 18'h3FFFF) :
-                                 (r_lin[22:21] == 2'b01) ? (r_lin[16:3] != 14'h3FFF) : (r_lin[15:3] != 13'h1FFF);
+                                 (r_lin[22:21] == 2'b10) ? (r_lin[15:3] != 13'h1FFF) : (r_lin[16:3] != 14'h3FFF);   // TOS / Viking 17-bit, cartridge 16-bit
 
     // fill bookkeeping
     reg        fill_inflight = 1'b0;
@@ -461,7 +464,8 @@ module st_mem #(
             c_en <= 1'b1;
             c_addr <= (u_line[19:18] == 2'b00) ? (BASE      + {6'd0, u_line[17:0], 3'd0}) :
                       (u_line[19:18] == 2'b01) ? (TOS_BASE  + {10'd0, u_line[13:0], 3'd0}) :
-                                                 (CART_BASE + {11'd0, u_line[12:0], 3'd0});
+                      (u_line[19:18] == 2'b10) ? (CART_BASE + {11'd0, u_line[12:0], 3'd0}) :
+                                                 (VIK_BASE  + {10'd0, u_line[13:0], 3'd0});
             if (u_kind == 2'b00) begin
                 c_cmd <= 3'b000;
                 c_wdf_wren <= 1'b1;
