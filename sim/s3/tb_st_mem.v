@@ -32,7 +32,7 @@ module tb_st_mem;
     parameter real   F_BASE = 34.0;
     parameter real   F_ST   = 32.083333;
 
-    localparam [26:0] BASE = 27'h0000000, TOS_BASE = 27'h0200000, CART_BASE = 27'h0220000;   // small DDR2 model: 8 MB
+    localparam [26:0] BASE = 27'h0000000, TOS_BASE = 27'h0200000, CART_BASE = 27'h0220000, VIK_BASE = 27'h0240000;   // small DDR2 model: 8 MB (S14: Viking RAM)
 
     reg clk = 0, ui_clk = 0;
     always #14.706 clk = ~clk;          // 34 MHz
@@ -76,7 +76,7 @@ module tb_st_mem;
         .app_wdf_rdy(app_wdf_rdy), .app_rd_data(app_rd_data), .app_rd_data_valid(app_rd_valid));
     wire c_rdy = app_rdy & ~burst & (c_is_rd | app_wdf_rdy);
 
-    st_mem #(.BASE(BASE), .TOS_BASE(TOS_BASE), .CART_BASE(CART_BASE)) dut (
+    st_mem #(.BASE(BASE), .TOS_BASE(TOS_BASE), .CART_BASE(CART_BASE), .VIK_BASE(VIK_BASE)) dut (
         .clk(clk), .rst(rst), .flush(flush), .m_edge(ce), .hold(hold),
         .clk_8_en(m_en), .req(m_req), .we(m_we), .ds(m_ds), .addr(m_addr), .din(m_din), .dout(dout),
         .rom_oe(m_rom_oe), .rom_addr(m_rom_addr), .rom_dout(rom_dout), .take_o(take_o), .quiet(quiet),
@@ -90,6 +90,7 @@ module tb_st_mem;
     reg [15:0] ref_ram  [0:2097151];
     reg [15:0] ref_tos  [0:131071];
     reg [15:0] ref_cart [0:65535];
+    reg [15:0] ref_vik  [0:131071];
     function [15:0] pat(input [1:0] rg, input [20:0] off);
         reg [31:0] x;
         begin
@@ -108,6 +109,10 @@ module tb_st_mem;
             pv = pat(2'd1, i[20:0]); ref_tos[i] = pv;
             ddr.mem[(TOS_BASE + i) >> 3][16 * ((TOS_BASE + i) & 7) +: 16] = {pv[7:0], pv[15:8]};
         end
+        for (i = 0; i < 131072; i = i + 1) begin
+            pv = pat(2'd3, i[20:0]); ref_vik[i] = pv;
+            ddr.mem[(VIK_BASE + i) >> 3][16 * ((VIK_BASE + i) & 7) +: 16] = {pv[7:0], pv[15:8]};
+        end
         for (i = 0; i < 65536; i = i + 1) begin
             pv = pat(2'd2, i[20:0]); ref_cart[i] = pv;
             ddr.mem[(CART_BASE + i) >> 3][16 * ((CART_BASE + i) & 7) +: 16] = {pv[7:0], pv[15:8]};
@@ -118,6 +123,7 @@ module tb_st_mem;
             if (a[23:21] == 3'b000)          rd_ref = ref_ram[a[20:0]];
             else if (a[23:17] == 7'b0111000) rd_ref = ref_tos[a[16:0]];
             else if (a[23:16] == 8'h7D)      rd_ref = ref_cart[a[15:0]];
+            else if (a[23:17] == 7'b0110000) rd_ref = ref_vik[a[16:0]];
             else                             rd_ref = 16'hFFFF;
         end
     endfunction
@@ -175,7 +181,7 @@ module tb_st_mem;
                 4: ga = {7'b0111000, 17'h1FFF8 + {14'd0, rs[5:3]}};         // the end of the TOS
                 5: ga = {8'h7D, 16'hFFF8 + {13'd0, rs[5:3]}};               // the end of the cartridge
                 6: ga = {3'b000, rs[23:3]};
-                default: ga = {3'b001, rs[23:3]};                            // $400000.. nothing
+                default: ga = rs[6] ? {7'b0110000, rs[23:7]} : {3'b001, rs[23:3]};   // S14: Viking RAM $C00000 / $400000.. nothing
                 endcase
                 rnd; gw = (rs[7:0] < 100);
             end
@@ -256,6 +262,9 @@ module tb_st_mem;
                         if (m_addr[23:21] == 3'b000) begin
                             if (m_ds[1]) ref_ram[m_addr[20:0]][15:8] = m_din[15:8];
                             if (m_ds[0]) ref_ram[m_addr[20:0]][7:0]  = m_din[7:0];
+                        end else if (m_addr[23:17] == 7'b0110000) begin             // S14: Viking RAM is written
+                            if (m_ds[1]) ref_vik[m_addr[16:0]][15:8] = m_din[15:8];
+                            if (m_ds[0]) ref_vik[m_addr[16:0]][7:0]  = m_din[7:0];
                         end else if (m_addr[23:17] == 7'b0111000 || m_addr[23:16] == 8'h7D) n_rowr = n_rowr + 1;   // dropped
                     end else begin
                         n_rd = n_rd + 1;
