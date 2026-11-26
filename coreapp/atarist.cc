@@ -267,8 +267,10 @@ static CoreDesc make()
     d.machine_info = "Machine,RAM size,Screen type";
     // 640 x 400 RGB565 at scale 2 on 1920 x 1080 (x0 320, y0 140); four buffers 0x80000 apart, the registers say where (PLAN.md S6)
     d.video = { 640, 400, 2, 320, 140, 0x01000000u + AS_W_FB, AS_FB_STRIDE_BYTES, 4, AS_FB_LATEST, AS_FRAME_SEQ, AS_FB_BASE, AS_FB_STRIDE, 2 };
-    // S14: the Viking card's picture, 1280 x 1024 RGB565 at scale 1 (x0 320, y0 28), one buffer that st_vfb keeps current (no flips, no registers)
-    static const VideoDesc vik_video = { 1280, 1024, 1, 320, 28, 0x01000000u + AS_W_VFB, 0, 1, AS_FB_LATEST, AS_FRAME_SEQ, 0, 0, 2, 0, 0 };
+    // S14: the Viking card's picture, 1280 x 1024 RGB565 at scale 1 (x0 320, y0 28), one buffer that st_vfb keeps current (no flips, no registers).
+    // h60 = 1024 (the same in both families): Video::alt_height() sets the visible window (vw_ / vh_) only for an alternative with h60; with 0
+    // the window stayed the ST's 640 x 400 (board, build ebc5130a: the top-left 640 x 400 of the card's picture, at the ST picture's place).
+    static const VideoDesc vik_video = { 1280, 1024, 1, 320, 28, 0x01000000u + AS_W_VFB, 0, 1, AS_FB_LATEST, AS_FRAME_SEQ, 0, 0, 2, 0, 1024 };
     d.alt_video = &vik_video;
     d.freeze = { AS_STATUS, AS_ST_PAUSED, 200, false };
     d.init = as_init;

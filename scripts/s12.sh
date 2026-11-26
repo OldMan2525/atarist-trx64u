@@ -103,7 +103,7 @@ stage_commit() {
   git add tests/coreapp/golden
   git add coreapp/src/video.h coreapp/src/video.cc 2>/dev/null || true   # S14: the alt-picture front buffer (tools/s14_host.py)
   if git diff --cached --quiet; then echo "commit: nothing to commit ($(git log --oneline -1))"; return 0; fi
-  local msg="${MSG:-S14: Viking card 1280x1024 (st_vfb, st_mem region 3, alt picture), keyboard #/pound revert}"
+  local msg="${MSG:-S14: Viking picture shown whole (alt descriptor h60 = 1024: the visible window follows)}"
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet \
     -m "$msg" \
     -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
