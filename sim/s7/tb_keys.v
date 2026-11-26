@@ -132,12 +132,12 @@ module tb_keys;
         // ---- 1: every printed symbol
         //   key, plain US, plain UK, shifted US, shifted UK
         chk1(0,  BS, "x");   chk1(1, CR, CR);   chk1(2, RTK, LTK);  chk1(3, F7, F8);  chk1(4, F1, F2);  chk1(5, F3, F4);  chk1(6, F5, F6);  chk1(7, DNK, UPK);
-        chk(8,  "3", "3", "#", "#");   chk1(9, "w", "W");  chk1(10, "a", "A");  chk1(11, "4", "$");  chk1(12, "z", "Z");  chk1(13, "s", "S");  chk1(14, "e", "E");
+        chk(8,  "3", "3", "#", POUND);   chk1(9, "w", "W");  chk1(10, "a", "A");  chk1(11, "4", "$");  chk1(12, "z", "Z");  chk1(13, "s", "S");  chk1(14, "e", "E");
         chk1(16, "5", "%");  chk1(17, "r", "R");  chk1(18, "d", "D");  chk1(19, "6", "&");  chk1(20, "c", "C");  chk1(21, "f", "F");  chk1(22, "t", "T");  chk1(23, "x", "X");
         chk1(24, "7", 16'h27);  chk1(25, "y", "Y");  chk1(26, "g", "G");  chk1(27, "8", "(");  chk1(28, "b", "B");  chk1(29, "h", "H");  chk1(30, "u", "U");  chk1(31, "v", "V");
         chk1(32, "9", ")");  chk1(33, "i", "I");  chk1(34, "j", "J");  chk1(35, "0", DC);  chk1(36, "m", "M");  chk1(37, "k", "K");  chk1(38, "o", "O");  chk1(39, "n", "N");
         chk1(40, "+", "+");  chk1(41, "p", "P");  chk1(42, "l", "L");  chk1(43, "-", DC);  chk1(44, ".", ">");  chk1(45, ":", "[");  chk1(46, "@", "x");  chk1(47, ",", "<");
-        chk(48, 16'h5C, POUND, "x", "x");   chk1(49, "*", "x");  chk1(50, ";", "]");  chk1(51, HOME, "x");  chk1(53, "=", "x");  chk1(54, "^", "x");  chk1(55, "/", "?");
+        chk(48, 16'h5C, "#", "x", "x");   chk1(49, "*", "x");  chk1(50, ";", "]");  chk1(51, HOME, "x");  chk1(53, "=", "x");  chk1(54, "^", "x");  chk1(55, "/", "?");
         chk1(56, "1", "!");  chk1(57, ESC, ESC);  chk1(59, "2", 16'h22);  chk1(60, " ", " ");  chk1(62, "q", "Q");  chk1(63, UNDO, UNDO);
         $display("S7 keys: every printed symbol, both layouts, plain / LSHIFT / RSHIFT: %0d checks, %0d errors so far", checks, errs);
 
