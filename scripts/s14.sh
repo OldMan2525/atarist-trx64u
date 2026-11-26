@@ -2,6 +2,8 @@
 # S14 (Opus): the Viking / SM194 card, 1280 x 1024 mono. Stages:
 #   bash ~/atarist-sim/scripts/s14.sh info     the lines of MegaST's atarist_m65.sv the S14 patch needs (viking_en, the card's memory path), as patched for the build
 #   bash ~/atarist-sim/scripts/s14.sh bench    sim/s14/tb_vfb.v (st_vfb: fix PASS, control FAIL), the S3 st_mem bench (Viking RAM region), s12.sh bench
+#   bash ~/atarist-sim/scripts/s14.sh mkpatch  writes s14_out/megast-s14.patch from the build copy (st_src): viking_en with BRAM_MEM = 2, the card's own
+#                                                picture reads kept off the RAM port; prints it (paste it back: it goes to patches/ in the work repo)
 #   bash ~/atarist-sim/scripts/s14.sh host     tools/s14_host.py on the TRX tree: Video::select_picture shows a frame-buffer alternative from its own buffer
 # Prep, app, golden, commit, build and artifact are s12.sh's stages.
 set -euo pipefail
@@ -42,6 +44,29 @@ stage_bench() {
   bash "$PLAN/scripts/s12.sh" bench 2>&1 | grep -E "bench:|FATAL" | sed "s/^/s12: /"
 }
 
+stage_mkpatch() {
+  local f; f=$(find "$TRX" -path "*st_src*" -name atarist_m65.sv 2>/dev/null | head -1 || true)
+  [ -n "$f" ] || fatal "no st_src/verilog/atarist_m65.sv in $TRX"
+  local t="$PLAN/s14_out/mk"; rm -rf "$t"; mkdir -p "$t/orig/CORE/verilog" "$t/new/CORE/verilog"
+  cp "$f" "$t/orig/CORE/verilog/atarist_m65.sv"
+  python3 -I - "$t/orig/CORE/verilog/atarist_m65.sv" "$t/new/CORE/verilog/atarist_m65.sv" <<'PY'
+import sys
+s = open(sys.argv[1]).read()
+a = "wire       viking_en     = cfg_viking && !BRAM_MEM;    // the Viking card needs the SDRAM"
+b = ("// TRX64U (BRAM_MEM = 2, S14): the card's RAM is on the external port (st_mem region 3) and its picture is made from the writes (st_vfb)\n"
+     "wire       viking_en     = cfg_viking && (BRAM_MEM != 1);    // the Viking card needs the SDRAM or the external port")
+r = "(viking_cycle & viking_active & viking_read)"
+if s.count(a) != 1 or s.count(r) != 2:
+    sys.exit("FATAL: mkpatch: anchors: viking_en %d (want 1), viking reads %d (want 2)" % (s.count(a), s.count(r)))
+s = s.replace(a, b).replace(r, "(viking_cycle & viking_active & viking_read & (BRAM_MEM != 2))")
+open(sys.argv[2], "w").write(s)
+PY
+  (cd "$t" && diff -ruN orig new > "$PLAN/s14_out/megast-s14.patch") || true
+  [ -s "$PLAN/s14_out/megast-s14.patch" ] || fatal "empty patch"
+  echo "mkpatch: $PLAN/s14_out/megast-s14.patch ($(grep -c '^@@' "$PLAN/s14_out/megast-s14.patch") hunks)"
+  cat "$PLAN/s14_out/megast-s14.patch"
+}
+
 stage_host() {
   python3 -I "$PLAN/tools/s14_host.py" "$TRX"
   git -C "$TRX" diff --stat -- coreapp/src/video.h coreapp/src/video.cc | tail -1
@@ -51,5 +76,6 @@ case "${1:-}" in
   info) stage_info;;
   bench) mkdir -p "$PLAN/s14_out"; stage_bench;;
   host) stage_host;;
-  *) echo "usage: s14.sh info|bench|host"; exit 2;;
+  mkpatch) mkdir -p "$PLAN/s14_out"; stage_mkpatch;;
+  *) echo "usage: s14.sh info|bench|mkpatch|host"; exit 2;;
 esac

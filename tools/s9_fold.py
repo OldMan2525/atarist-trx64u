@@ -3,6 +3,7 @@
    1. patches/megast-s2.patch  -> only CORE/verilog/atarist_m65.sv     (S2: BRAM_MEM = 2, the mem_* port)
    2. patches/megast-s4.patch  -> only the RTL files (ikbd/HD63701.v, ikbd/ikbd.sv, ikbd/rom/MCU_BIROM.v, verilog/atarist_m65.sv)   (S4: IKBD ROM load port)
    3. patches/megast-s9.patch  -> verilog/atarist_m65.sv                (S9: tos192k follows tos192k_in with BRAM_MEM = 2)
+   4. patches/megast-s14.patch -> verilog/atarist_m65.sv                (S14: the Viking card with BRAM_MEM = 2, its reads off the port; if present)
 in that order (each is made against the tree the one before leaves). Sim files (sim/*) are not part of it.
     python3 -I tools/s9_fold.py <work repo> > megast-trx.patch"""
 import re, sys, os
@@ -19,7 +20,10 @@ def name(p):
     return m.group(1) if m else None
 
 out = []
-for fn, only in (("megast-s2.patch", ("CORE/verilog/atarist_m65.sv",)), ("megast-s4.patch", RTL), ("megast-s9.patch", ("CORE/verilog/atarist_m65.sv",))):
+for fn, only in (("megast-s2.patch", ("CORE/verilog/atarist_m65.sv",)), ("megast-s4.patch", RTL), ("megast-s9.patch", ("CORE/verilog/atarist_m65.sv",)),
+                 ("megast-s14.patch", ("CORE/verilog/atarist_m65.sv",))):
+    if not os.path.exists(os.path.join(plan, "patches", fn)) and fn == "megast-s14.patch":
+        continue                                   # S14 (Viking): made on the VM by scripts/s14.sh mkpatch, committed from the paste
     t = open(os.path.join(plan, "patches", fn)).read()
     got = [p for p in split(t) if name(p) in only]
     names = [name(p) for p in got]
