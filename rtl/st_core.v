@@ -281,9 +281,11 @@ module st_core #(
         .ui_clk(ui_clk), .ui_rst(ui_rst), .b_valid(b_valid), .b_we(b_we), .b_addr(b_addr), .b_data(b_data), .b_ready(b_ready),
         .b_rdata(b_rdata),
         .busy(fdd_busy), .quiet(fdd_quiet), .st_rd(fdd_rd), .st_wr(fdd_wr), .st_drop(fdd_drop), .st_geo(fdd_geo), .st_size(fdd_size));
-    // floppy activity for the case LED (a level in clk32, two flops into sys_clk)
+    // floppy activity for the case LED: st_fdd serving sectors (clk, two flops into sys_clk). S12 (Opus): not `floppy_led` (a drive
+    // selected): TOS selects the drives in every VBL to read write protect, and the host stretches each blip to 50 ms (case_leds.v),
+    // so the LED flashed all the time with no disk activity.
     (* ASYNC_REG = "TRUE" *) reg [1:0] dl_s = 2'b00;
-    always @(posedge sys_clk) dl_s <= {dl_s[0], floppy_led};
+    always @(posedge sys_clk) dl_s <= {dl_s[0], fdd_busy};
     assign drv_led = dl_s[1];
 
     // ------------------------------------------------------------------------------------------------ picture: frame writer and the e_ port

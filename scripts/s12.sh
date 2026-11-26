@@ -102,7 +102,7 @@ stage_commit() {
   git add "$D" coreapp/cores/atarist.cc coreapp/cores/atarist_regs.h tests/coreapp/test_atarist.cc
   git add tests/coreapp/golden
   if git diff --cached --quiet; then echo "commit: nothing to commit ($(git log --oneline -1))"; return 0; fi
-  local msg="${MSG:-S12: floppy disk change for TOS (write-protect line: empty drive, 200 ms after a mount), write protect live}"
+  local msg="${MSG:-S12: floppy disk change for TOS (st_fdwp), write protect live, drive LED = real transfers, UK # and pound swapped}"
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet \
     -m "$msg" \
     -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
