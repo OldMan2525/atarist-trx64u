@@ -105,7 +105,7 @@ stage_build() {
   command -v build_core.sh >/dev/null || fatal "build_core.sh is not on the PATH (~/bin)"
   cd "$TRX"
   [ -z "$(git status --porcelain)" ] || { git status --short | head -5; fatal "tree not clean: build_core.sh builds only committed state (s11.sh commit)"; }
-  git log -1 --format=%s | grep -q -E "^S1[12]:" || fatal "HEAD is not an S11 or S12 commit (prep, then commit)"
+  git log -1 --format=%s | grep -q -E "^S1[1-5]:" || fatal "HEAD is not an S11-S15 commit (prep, then commit)"
   command -v tmux >/dev/null && [ -z "${TMUX:-}" ] && echo "WARN: not inside tmux (tmux new -s build); an ssh drop kills a 30-60 min build"
   echo "build: $(git log --oneline -1)"
   stage_patchtest
