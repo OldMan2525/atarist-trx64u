@@ -14,6 +14,7 @@
 set -euo pipefail
 
 PLAN=~/atarist-sim
+REF=$(cd "$(dirname "${BASH_SOURCE[0]}")/../sim/reference" && pwd)   # committed reference hashes
 TRX=~/TRX64U-MultiCore
 OUT=$PLAN/s3_out
 TOS=~/atarist-roms/etos192uk.img
@@ -101,8 +102,8 @@ stage_compare() {
   local d f
   [ -f "$OUT/run.sha256" ] || { echo "FATAL: no run yet"; exit 1; }
   grep -E '^S3 ' "$OUT/run.log"
-  cmp_runs "S3 vs S0  (st_mem = upstream)   " "$PLAN/s0_out.sha256" "$OUT/run.sha256"
-  [ -f "$PLAN/s2_a.sha256" ] && cmp_runs "S3 vs S2 run a                    " "$PLAN/s2_a.sha256" "$OUT/run.sha256"
+  cmp_runs "S3 vs S0  (st_mem = upstream)   " "$REF/s0_out.sha256" "$OUT/run.sha256"
+  [ -f "$REF/s2_a.sha256" ] && cmp_runs "S3 vs S2 run a                    " "$REF/s2_a.sha256" "$OUT/run.sha256"
   d=$(grep -E '\./f_379\.ppm$' "$OUT/run.sha256" | cut -c1-16 || true)
   echo "f_379 S3: ${d:-missing}  (S0 desktop 6ffe4839a5d0bf1f)"
   f=$(grep -c 'MISMATCH' "$OUT/run.log" || true)

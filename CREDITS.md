@@ -19,5 +19,4 @@ The files in `patches/` contain context lines of the upstream sources and are co
 
 ## Licence
 GPL v3 (see `LICENSE`), matching MegaST (decision D8).
-TODO(user): the scan lists "jotego/others" for credits but PLAN.md names only the projects above;
-add any further upstream authors you want named.
+TODO(user): add any further upstream authors you want named (e.g. jotego, if parts of his work are used).

@@ -15,7 +15,8 @@ set -euo pipefail
 PLAN=~/atarist-sim
 W=~/atarist-work/megast-s2
 TOS=~/atarist-roms/etos192uk.img
-S0=$PLAN/s0_out.sha256
+REF=$(cd "$(dirname "${BASH_SOURCE[0]}")/../sim/reference" && pwd)   # committed reference hashes
+S0=$REF/s0_out.sha256
 STALL_ARGS="STALL=30 STALL_MIN=5 STALL_MAX=40 STALL_SEED=12345"
 
 oss_env() {
