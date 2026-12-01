@@ -5,9 +5,10 @@ IKBD keyboard/mouse/joystick) for the
 [TRX64U-MultiCore](https://github.com/jondalar/TRX64U-MultiCore) host on the Commodore 64 Ultimate.
 It is a large (flat, `.cfw`) core: host and core are one bitstream. Credits: [CREDITS.md](CREDITS.md).
 
-Status: experimental, core id `atarist`. Reached the EmuTOS desktop on a C64 Ultimate (24 Nov 2026) and went
-through board feature tests (keyboard, mouse, floppy, mono 71 Hz) on host 0.2.0.
-TODO(user): state which features are confirmed working in the current build, and known issues.
+**Status: early work in progress, working on hardware.** Core id `atarist`. Tested on a C64 Ultimate with
+TRX64U-MultiCore host 0.2.0 (release build `a2a4013d`): EmuTOS desktop, keyboard, mouse, joystick, mono 71 Hz,
+floppy read and write (WordPerfect), MicroEMACS and several games. Bugs remain: please report them in
+[Issues](../../issues).
 
 ## Install
 Download `atarist.cor` from the [latest release](../../releases/latest/download/atarist.cor) and put it in the
