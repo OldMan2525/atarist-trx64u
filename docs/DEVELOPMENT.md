@@ -1,6 +1,6 @@
 # Development notes (Atari ST core)
 
-Condensed from the former PLAN.md working diary (146 KB, still in git history).
+Condensed from the former PLAN.md working diary.
 
 ## Architecture
 - Core id `atarist`, large (flat, `.cfw`) core on the XC7A50T, `experimental = true`, host 0.2.0.
@@ -31,3 +31,8 @@ TODO(user): review these against the latest board results.
 ## Workflow
 Builds and sims run on a Linux box with Vivado 2024.1 and Verilator/iverilog; scripts `s0.sh`..`s14.sh`
 are per-step and idempotent. Commits are small, one step each.
+
+## Simulation reference hashes
+`sim/reference/*.sha256` are SHA-256 lists of the simulated frames (S0 upstream baseline `s0_out*.sha256`,
+S2 runs `s2_a..d.sha256`). `scripts/s2.sh` and `scripts/s3.sh` compare new runs against them; a run writes its own
+`*.sha256` next to its output directory.

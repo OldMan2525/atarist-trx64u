@@ -11,8 +11,8 @@ TODO(user): state which features are confirmed working in the current build, and
 
 ## Install
 Download `atarist.cor` from the [latest release](../../releases/latest/download/atarist.cor) and put it in the
-cores folder of the host. TODO(user): confirm the folder; the build produces `atarist-<hash>.cor`, rename it
-to `atarist.cor` when attaching it to a release.
+cores folder of the host. TODO(user): confirm the folder; the build produces `atarist-<hash>.cor`; release assets are named
+`atarist.cor` (rename at release time).
 
 ## Files you must supply
 Put these on the stick in `roms/atarist/`; none are included or distributed here:
