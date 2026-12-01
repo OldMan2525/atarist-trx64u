@@ -1,0 +1,21 @@
+Atari ST / STe core for TRX64U-MultiCore: what is third-party here. (PROVENANCE.md has the file by file record.)
+
+No Atari ROM content is in this repository, the CI artefacts or a .cor (tools/check_no_roms.sh checks the tree): TOS (or EmuTOS),
+the IKBD (HD6301) firmware and the floppy images are supplied by the user on the stick and loaded by the application through the
+DMA window. This repository does not hold, and does not distribute, any of them.
+
+This repository does NOT contain the upstream machine sources. It holds our own glue (rtl/, coreapp/, tools/, scripts/, sim/, tests/)
+and patches (patches/) against the upstream MegaST tree; scripts fetch MegaST at the pinned commit and apply them. The patches carry
+context lines of upstream files, so they are derivative of those files and are offered under the upstream terms.
+
+Licence position: MegaST (the MEGA65 Atari ST / Falcon core) is declared GPL v3 as a whole; the AtariST_MiSTer tree inside it is
+GPL v2 or later; fx68k (Jorge Cwik) has its own LICENSE in the upstream tree. We treat our derivative files as GPL v3 (LICENSE) and
+keep every credit line in every file. The Atari-specific files of this repository carry no licence text of their own in the file
+("Written for this project"), the repository's LICENSE (GPL v3) applies to them.
+Rights holders who see a problem with any part listed here: please contact us, and we remove the part concerned.
+
+Upstream projects (commit as pinned in scripts/s1_vendor.sh and CREDITS.md):
+  MegaST             commit 6ad2928967a7c5349135927428ba2a7176c89cdd; GPL v3. TODO(user): repository URL
+  AtariST_MiSTer     https://github.com/MiSTer-devel/AtariST_MiSTer, commit 426ef87 (the tree MegaST is based on); GPL v2 or later
+  fx68k              Jorge Cwik, inside AtariST_MiSTer/rtl/fx68k, its own LICENSE
+  TRX64U-MultiCore   https://github.com/Jondalar/TRX64U-MultiCore, Alex Damhuis, GPL-3.0-or-later (host and patterns we copy, see PROVENANCE.md)
