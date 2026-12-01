@@ -31,5 +31,8 @@ See `docs/DEVELOPMENT.md`.
 ## Versioning
 Core tag `vX.Y.Z` is built and tested against TRX64U-MultiCore host `X.Y.Z`.
 
+## Provenance and checks
+Upstream credits and what was changed: [NOTICE](NOTICE) and [PROVENANCE.md](PROVENANCE.md). `tools/check_no_roms.sh` checks that no ROM content is in the tree (run it before every release).
+
 ## Licence
 GPL v3, see [LICENSE](LICENSE).
