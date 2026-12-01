@@ -19,3 +19,13 @@ obj_dir/
 rtl_sim/
 build_*/
 s*_sheet.png
+# release-prep: build outputs and firmware
+*.bit
+*.dcp
+*.cor
+*.cfw
+.Xil/
+*.jou
+*.vcd
+*.fst
+*.bin
