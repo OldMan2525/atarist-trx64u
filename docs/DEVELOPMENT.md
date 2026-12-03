@@ -17,7 +17,7 @@ Condensed from the former PLAN.md working diary.
 ## Status
 - Synthesis: about 13,000 LUT; closes timing on the -1 50T (WNS +0.03 to +0.13 ns across builds; tight).
 - Hardware: EmuTOS desktop reached 24 Nov 2026; later builds fixed floppy swap, live write protect, keyboard mapping.
-- Viking/SM194 1280x1024 mono (S14) works on hardware (build `a2a4013d`, WNS +0.074 ns): setting 'Viking card', Mono, EmuTOS 192K, `mist_vhi.prg` in AUTO; whole desktop centred, back to the ST picture with the card off. The card's RAM ($C00000, 256 KB) is st_mem region 3; `st_vfb.v` mirrors every write to it as RGB565 into a 1280x1024 buffer (MegaST's scan-out needs its SDRAM path, absent here); `patches/megast-s14.patch` enables the card with BRAM_MEM = 2; the host needs `tools/s14_host.py` (alternative picture shown from its own buffer).
+- Viking/SM194 1280x1024 mono (S14) works on hardware (build `a2a4013d`, WNS +0.074 ns): setting 'Viking card', Mono, EmuTOS 192K, `mist_vhi.prg` in AUTO; whole desktop centred, back to the ST picture with the card off. The card's RAM ($C00000, 256 KB) is st_mem region 3; `st_vfb.v` mirrors every write to it as RGB565 into a 1280x1024 buffer (MegaST's scan-out needs its SDRAM path, absent here); `patches/megast-s14.patch` enables the card with BRAM_MEM = 2; the host needs `tools/s14_host.py` (alternative picture shown from its own buffer; needed for TRX 0.2.1 and 0.3.0-rc2, upstream fix proposed in Jondalar/TRX64U-MultiCore PR #220; drop the script once a TRX release has it).
 - Release cleanup (S13, not done): remove overlay and the BRINGUP_GREY palette, add logo, LICENSING/PROVENANCE/CORES rows.
 
 ## Known issues
