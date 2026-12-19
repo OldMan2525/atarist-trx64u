@@ -43,6 +43,7 @@
 #define AS_MOUSE_DX     0x1C0
 #define AS_MOUSE_DY     0x1C1   // this write sends the pair
 #define AS_MOUSE_BTN    0x1C2
+#define AS_MIDI_TX      0x1D0   /* S16: W one MIDI byte to the ST's MIDI IN, R free FIFO slots 0..64 */
 #define AS_DLOG_STATUS  0x1F0   // b0 not empty, b1 overflow (write 0x02 clears)
 #define AS_DLOG_TRACK   0x1F1
 #define AS_DLOG_DRIVE   0x1F2

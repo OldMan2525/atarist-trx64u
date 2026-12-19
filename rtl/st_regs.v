@@ -7,7 +7,7 @@
 // Page 0 (cw_addr[16] = 0, cw_addr[15:12] = 0), byte registers (A = the Amiga block has the same register at the same address):
 //   000-003 ID "ATST"            004 CAPS 0xC0 (page 6 = the host's pixel layer, RGB565) A   005 CAPS2 0x02 (BUILD) A   006 CORE_VER 0x01 A
 //   008-00B BUILD (USR_ACCESS) A
-//   00C FEATURES (R) 0x1F: b0 floppy dirty log (1F0), b1 audio KPIs in STAT_SEL 8..10, b2 catch-up KPI in STAT_SEL 11, b3 IKBD loader
+//   00C FEATURES (R) 0x3F (b5 MIDI IN, S16): b0 floppy dirty log (1F0), b1 audio KPIs in STAT_SEL 8..10, b2 catch-up KPI in STAT_SEL 11, b3 IKBD loader
 //                    status (STATUS b3..b6, 0B4), b4 frame writer registers (0B0-0B3, 0C0-0D7)
 //   010 IRQ_EN A   014 IRQ_CAUSE (write 1 clears) A   b0 a frame is complete (FB_LATEST new), b1 a floppy write is in the log,
 //                    b6 output frame start (host), b7 page flip done (host)
@@ -36,6 +36,7 @@
 //   100+16*d  FLOPPY d (0..1): +0 MOUNT (RW b0 present; any write announces the drive again to the TOS)  +1 RO (RW b0 read only)
 //             +4..+7 SIZE (W only, 32 bit: image size in bytes, 0 = let the core read the BPB)
 //   1C0 MOUSE_DX (W) A   1C1 MOUSE_DY (W: sends the pair) A   1C2 MOUSE_BTN (RW b2:0) A
+//   1D0 MIDI_TX (W: one MIDI byte to the ST's MIDI IN, 31250 baud, st_midi; R: free FIFO slots 0..64) (S16; FEATURES b5)
 //   1F0 DLOG_STATUS (R) b0 not empty b1 overflow (write 1 to b1 clears) A   1F1 DLOG_TRACK (R)   1F2 DLOG_DRIVE (R)   1F3 DLOG_POP (W) A
 // Page 6 (0x6000-0x6FFF): forwarded to the host's pixel layer (PX_*) A. Everything else reads 0 and is acknowledged.
 `timescale 1ns / 1ps
@@ -77,6 +78,9 @@ module st_regs #(
     output reg  [7:0]  mouse_dy = 8'd0,
     output reg  [2:0]  mouse_btn = 3'd0,
     output reg         mouse_tgl = 1'b0,
+    output reg         midi_we = 1'b0,               // S16: one cpu_clk per MIDI byte (1D0 write)
+    output reg  [7:0]  midi_d = 8'h00,
+    input  wire [6:0]  midi_free,                    // S16: free MIDI FIFO slots (1D0 read)
     output reg  [9:0]  x0_col = 10'd52,
     output reg  [8:0]  y0_col = 9'd19,
     output reg  [9:0]  x0_mono = 10'd0,
@@ -145,6 +149,7 @@ module st_regs #(
 
     always @(posedge clk) begin
         dlog_pop <= 1'b0;
+        midi_we <= 1'b0;
         dne_d <= de_s[1];
         cause <= cause | {ev_flip, ev_vsync, 4'b0000, (dne_d & ~de_s[1]), fd_ev};
         if (fd_ev) frames <= frames + 16'd1;
@@ -181,6 +186,7 @@ module st_regs #(
             12'h1C0: mouse_dx <= wdata;
             12'h1C1: begin mouse_dy <= wdata; mouse_tgl <= ~mouse_tgl; end
             12'h1C2: mouse_btn <= wdata[2:0];
+            12'h1D0: begin midi_d <= wdata; midi_we <= 1'b1; end
             12'h1F0: if (wdata[1]) dlog_ovf_clr_tgl <= ~dlog_ovf_clr_tgl;
             12'h1F3: dlog_pop <= 1'b1;
             default: ;
@@ -198,7 +204,7 @@ module st_regs #(
                 10'h000: wq <= {"T", "S", "T", "A"};
                 10'h001: wq <= {8'h00, 8'h01, 8'h02, 8'hC0};
                 10'h002: wq <= build;
-                10'h003: wq <= 32'h0000001F;
+                10'h003: wq <= 32'h0000003F;
                 10'h004: wq <= {24'd0, irq_en};
                 10'h005: wq <= {24'd0, cause};
                 10'h008: wq <= ddr_cal[31:0];
@@ -218,6 +224,7 @@ module st_regs #(
                 10'h040: wq <= {16'd0, 7'd0, ro[0], 7'd0, present[0]};
                 10'h044: wq <= {16'd0, 7'd0, ro[1], 7'd0, present[1]};
                 10'h070: wq <= {8'd0, 5'd0, mouse_btn, 16'd0};
+                10'h074: wq <= {24'd0, 1'b0, midi_free};
                 10'h07C: wq <= {8'd0, 6'd0, d_hd[9:8], d_hd[7:0], 6'd0, o_q, ~de_s[1]};
                 default: ;
                 endcase

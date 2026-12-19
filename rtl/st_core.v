@@ -23,8 +23,8 @@
 module st_core #(
     parameter [31:0] ST_FTW   = 32'd3996109113,   // st_ce:  2^32 * 32.083333 / 34.483 (base = 1000 / 29 MHz)
     parameter [31:0] IK_FTW   = 32'd499513639,    // st_ikbd_ce: 2^32 * (32.083333 / 8) / 34.483
-    parameter integer OVERLAY = 1,               // frame writer debug overlay (S13 sets 0)
-    parameter integer BRINGUP_GREY = 1            // S11-BRINGUP: palette 0 dark grey in st_pixw (S13 removes)
+    parameter integer OVERLAY = 0,               // frame writer debug overlay (S16: off for release)
+    parameter integer BRINGUP_GREY = 0            // S11-BRINGUP: palette 0 dark grey in st_pixw (S16: off for release)
 ) (
     input  wire         sys_clk,
     input  wire         sys_rst,
@@ -109,6 +109,11 @@ module st_core #(
     wire [1:0] r_mount, r_present, r_ro;
     wire [31:0] r_sz0, r_sz1;
     wire [7:0] r_mdx, r_mdy; wire [2:0] r_mbtn; wire r_mtgl;
+    // S16: USB MIDI -> the ST's MIDI IN (st_midi on cpu_clk, the serial line synchronised into the ST clock)
+    wire midi_we; wire [7:0] midi_d; wire [6:0] midi_free; wire midi_line;
+    st_midi #(.CLK_HZ(100000000)) u_midi (.clk(cpu_clk), .rst(cpu_rst), .we(midi_we), .d(midi_d), .free(midi_free), .txd(midi_line));
+    (* ASYNC_REG = "TRUE" *) reg [1:0] midi_rx_s = 2'b11;
+    always @(posedge clk) midi_rx_s <= {midi_rx_s[0], midi_line};
     wire [9:0] r_x0c, r_x0m; wire [8:0] r_y0c, r_y0m;
     wire [31:0] r_fbb, r_fbs;
     wire [3:0] r_statsel;
@@ -210,7 +215,7 @@ module st_core #(
         .hd_img_mounted(2'b00), .hd_sd_lba(), .hd_sd_rd(), .hd_sd_wr(), .hd_sd_ack(2'b00), .hd_sd_buff_din(),
         .kbd_matrix(kbd_matrix), .joy_mouse(joy_mouse), .joy_stick(joy_stick), .ste_pad0(ste_pad0), .ste_pad1(ste_pad1),
         .ps2_mouse(ps2_mouse),
-        .uart_rxd(1'b1), .uart_txd(), .uart_cts(1'b1), .uart_rts(), .uart_dtr(), .midi_rxd(1'b1), .midi_txd(),
+        .uart_rxd(1'b1), .uart_txd(), .uart_cts(1'b1), .uart_rts(), .uart_dtr(), .midi_rxd(midi_rx_s[1]), .midi_txd(),
         .par_din(8'hFF), .par_dout(), .par_dout_en(), .par_strobe(), .par_busy(1'b1),
         .video_r(video_r), .video_g(video_g), .video_b(video_b), .video_hs(video_hs), .video_vs(video_vs),
         .video_hblank(video_hblank), .video_vblank(video_vblank), .video_ce(video_ce), .video_31khz(video_31khz),
@@ -416,7 +421,7 @@ module st_core #(
         .build(build), .ddr_cal(ddr_cal), .px_we(px_we), .px_re(px_re), .px_rdata(px_rdata), .ev_vsync(px_ev_vsync), .ev_flip(px_ev_flip),
         .ctrl(r_ctrl), .mem_cfg(r_mem), .mach_cfg(r_mach), .misc_cfg(r_misc), .flp_cfg(r_flp), .key_cfg(r_key), .mouse_cfg(r_mouse),
         .joy_cfg(r_joy), .cfg_tgl(r_cfgtgl), .mount_tgl(r_mount), .present(r_present), .ro(r_ro), .size_ovr0(r_sz0), .size_ovr1(r_sz1),
-        .mouse_dx(r_mdx), .mouse_dy(r_mdy), .mouse_btn(r_mbtn), .mouse_tgl(r_mtgl),
+        .mouse_dx(r_mdx), .mouse_dy(r_mdy), .mouse_btn(r_mbtn), .mouse_tgl(r_mtgl), .midi_we(midi_we), .midi_d(midi_d), .midi_free(midi_free),
         .x0_col(r_x0c), .y0_col(r_y0c), .x0_mono(r_x0m), .y0_mono(r_y0m), .fb_base(r_fbb), .fb_stride(r_fbs),
         .stat_sel(r_statsel), .dlog_pop(r_dpop), .dlog_ovf_clr_tgl(r_dovfclr),
         .status(status), .frame_tgl(pw_frame_tgl), .latest(pw_latest), .seq(pw_seq), .overruns(pw_over), .short_lines(pw_short),
