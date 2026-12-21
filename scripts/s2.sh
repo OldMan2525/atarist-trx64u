@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # S2 stall sim for the Atari ST (MegaST) port. Lives outside every repo; ~/MegaST is not touched.
-#   bash ~/atarist-sim/scripts/s2.sh build        copy ~/MegaST/CORE to ~/atarist-work/megast-s2, apply
-#                                          ~/atarist-sim/patches/megast-s2.patch, build the EXT_MEM sim
-#   bash ~/atarist-sim/scripts/s2.sh run [n]      three n-frame runs in parallel (default 380, ~45 min), then compare
-#   bash ~/atarist-sim/scripts/s2.sh run_d [n]    run d alone (~47 min), then compare
-#   bash ~/atarist-sim/scripts/s2.sh compare      only the comparison
+#   bash ~/atarist-plan/scripts/s2.sh build        copy ~/MegaST/CORE to ~/atarist-work/megast-s2, apply
+#                                          ~/atarist-plan/patches/megast-s2.patch, build the EXT_MEM sim
+#   bash ~/atarist-plan/scripts/s2.sh run [n]      three n-frame runs in parallel (default 380, ~45 min), then compare
+#   bash ~/atarist-plan/scripts/s2.sh run_d [n]    run d alone (~47 min), then compare
+#   bash ~/atarist-plan/scripts/s2.sh compare      only the comparison
 # Runs:  a = no stalls             (BRAM_MEM=2 port + st_mem_model, must equal S0 on every frame)
 #        b = stalls, IKBD stalled  (must equal run a on every frame: the machine cannot see a stall)
 #        c = stalls, IKBD free     (no NCO catch-up: the machine runs 37 % slow, the IKBD serial link breaks)
@@ -12,11 +12,10 @@
 #            5.6 % headroom of a 34 MHz base): the desktop f_379 must equal run a
 set -euo pipefail
 
-PLAN=~/atarist-sim
+PLAN=~/atarist-plan
 W=~/atarist-work/megast-s2
 TOS=~/atarist-roms/etos192uk.img
-REF=$(cd "$(dirname "${BASH_SOURCE[0]}")/../sim/reference" && pwd)   # committed reference hashes
-S0=$REF/s0_out.sha256
+S0=$PLAN/s0_out.sha256
 STALL_ARGS="STALL=30 STALL_MIN=5 STALL_MAX=40 STALL_SEED=12345"
 
 oss_env() {

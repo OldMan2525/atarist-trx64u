@@ -7,7 +7,7 @@
 // Page 0 (cw_addr[16] = 0, cw_addr[15:12] = 0), byte registers (A = the Amiga block has the same register at the same address):
 //   000-003 ID "ATST"            004 CAPS 0xC0 (page 6 = the host's pixel layer, RGB565) A   005 CAPS2 0x02 (BUILD) A   006 CORE_VER 0x01 A
 //   008-00B BUILD (USR_ACCESS) A
-//   00C FEATURES (R) 0x1F: b0 floppy dirty log (1F0), b1 audio KPIs in STAT_SEL 8..10, b2 catch-up KPI in STAT_SEL 11, b3 IKBD loader
+//   00C FEATURES (R) 0x3F (b5 MIDI IN, S16): b0 floppy dirty log (1F0), b1 audio KPIs in STAT_SEL 8..10, b2 catch-up KPI in STAT_SEL 11, b3 IKBD loader
 //                    status (STATUS b3..b6, 0B4), b4 frame writer registers (0B0-0B3, 0C0-0D7)
 //   010 IRQ_EN A   014 IRQ_CAUSE (write 1 clears) A   b0 a frame is complete (FB_LATEST new), b1 a floppy write is in the log,
 //                    b6 output frame start (host), b7 page flip done (host)
@@ -35,7 +35,13 @@
 //   0D0-0D3 FB_BASE (W/R, 32 bit, byte address of buffer 0; default 0x01500000)   0D4-0D7 FB_STRIDE (default 0x00080000)
 //   100+16*d  FLOPPY d (0..1): +0 MOUNT (RW b0 present; any write announces the drive again to the TOS)  +1 RO (RW b0 read only)
 //             +4..+7 SIZE (W only, 32 bit: image size in bytes, 0 = let the core read the BPB)
+//   180+8u HD u (0..1, ACSI target u, S17): +0 MOUNT (RW b0 present; any write announces the disk to acsi_ctrl)  +4..7 SIZE (RW, bytes LE)
+//   1A0 MBOX_STATUS (R) b0 request pending b1 write b2 unit b7:4 tag   1A4-1A7 MBOX_LBA (R, LE)   1A8 MBOX_DONE (W: the tag, b7:4) (S17;
+//       the base's sector-server media kind, coreapp/src/sectors.cc; the staging sector is st_hdd's STAGE_W, window byte 0x980000)
+//   1B0-1B7 RTC (RW: MegaST's rtc[63:0], BCD s min h day month year, weekday, 0x40)   1B8 RTC_LOAD (W: rtc[64] toggles: MegaST takes the time) (S19)
 //   1C0 MOUSE_DX (W) A   1C1 MOUSE_DY (W: sends the pair) A   1C2 MOUSE_BTN (RW b2:0) A
+//   1D0 MIDI_TX (W: one MIDI byte to the ST's MIDI IN, 31250 baud, st_midi; R: free FIFO slots 0..64) (S16; FEATURES b5)
+//   1D4 VMODE (RW b0: 1 = the idle raster at 60 Hz, 501 x 263; 0 = 50 Hz, 504 x 312; reset 1) (S18, the large-core 60 Hz menu recipe)
 //   1F0 DLOG_STATUS (R) b0 not empty b1 overflow (write 1 to b1 clears) A   1F1 DLOG_TRACK (R)   1F2 DLOG_DRIVE (R)   1F3 DLOG_POP (W) A
 // Page 6 (0x6000-0x6FFF): forwarded to the host's pixel layer (PX_*) A. Everything else reads 0 and is acknowledged.
 `timescale 1ns / 1ps
@@ -77,6 +83,24 @@ module st_regs #(
     output reg  [7:0]  mouse_dy = 8'd0,
     output reg  [2:0]  mouse_btn = 3'd0,
     output reg         mouse_tgl = 1'b0,
+    output reg         midi_we = 1'b0,               // S16: one cpu_clk per MIDI byte (1D0 write)
+    output reg  [7:0]  midi_d = 8'h00,
+    input  wire [6:0]  midi_free,                    // S16: free MIDI FIFO slots (1D0 read)
+    // S17: the two ACSI hard disks (st_hdd) and the base's sector mailbox (coreapp sectors.cc)
+    output reg  [1:0]  hd_mount_tgl = 2'b00,
+    output reg  [1:0]  hd_present = 2'b00,
+    output reg  [31:0] hd_size0 = 32'd0,
+    output reg  [31:0] hd_size1 = 32'd0,
+    input  wire        hd_req_tgl,                   // st_hdd (clk): toggles at a new request, req_* stable from before until done
+    input  wire        hd_req_wr,
+    input  wire        hd_req_unit,
+    input  wire [31:0] hd_req_lba,
+    output reg         hd_done_tgl = 1'b0,           // = the request's toggle value once the application answered it
+    // S19: the clock time for MegaST's `rtc` port (MiSTer format: [7:0] s, [15:8] min, [23:16] h, [31:24] day, [39:32] month, [47:40] year, BCD,
+    // [55:48] weekday, [63:56] 0x40); the app writes it at release, then RTC_LOAD (1B8) toggles rtc_tgl (= rtc[64]: MegaST loads the time on its change)
+    output reg  [63:0] rtc_v = {8'h40, 8'h01, 8'h26, 8'h09, 8'h28, 8'h14, 8'h35, 8'h07},
+    output reg         rtc_tgl = 1'b0,
+    output reg         vmode60 = 1'b1,               // S18: 1D4 VMODE b0: the idle raster 60 Hz (501 x 263) or 50 Hz (504 x 312), reset 1 (NTSC)
     output reg  [9:0]  x0_col = 10'd52,
     output reg  [8:0]  y0_col = 9'd19,
     output reg  [9:0]  x0_mono = 10'd0,
@@ -138,6 +162,10 @@ module st_regs #(
     reg [1:0]  wsel = 2'd0;
     reg        q_p6 = 1'b0, ack_r = 1'b0, ack1 = 1'b0;
     reg        dne_d = 1'b1;
+    (* ASYNC_REG = "TRUE" *) reg [2:0] hrq_s = 3'b000;   // S17
+    reg        mb_pend = 1'b0, mb_wr = 1'b0, mb_unit = 1'b0, mb_req = 1'b0;
+    reg [3:0]  mb_tag = 4'd0;
+    reg [31:0] mb_lba = 32'd0;
     wire [9:0] d_hd = dlog_head;
     assign irq = |(irq_en & cause);
     assign rdata = q_p6 ? px_rdata : q;
@@ -145,9 +173,16 @@ module st_regs #(
 
     always @(posedge clk) begin
         dlog_pop <= 1'b0;
+        midi_we <= 1'b0;
         dne_d <= de_s[1];
         cause <= cause | {ev_flip, ev_vsync, 4'b0000, (dne_d & ~de_s[1]), fd_ev};
         if (fd_ev) frames <= frames + 16'd1;
+        // S17: a new request of st_hdd (req toggle seen through two flops): a new tag, the request's fields (stable since before the toggle)
+        hrq_s <= {hrq_s[1:0], hd_req_tgl};
+        if (hrq_s[2] != hrq_s[1]) begin
+            mb_pend <= 1'b1; mb_tag <= mb_tag + 4'd1; mb_req <= hrq_s[1];
+            mb_wr <= hd_req_wr; mb_unit <= hd_req_unit; mb_lba <= hd_req_lba;
+        end
 
         if (we && p0) begin
             case (off)
@@ -181,6 +216,16 @@ module st_regs #(
             12'h1C0: mouse_dx <= wdata;
             12'h1C1: begin mouse_dy <= wdata; mouse_tgl <= ~mouse_tgl; end
             12'h1C2: mouse_btn <= wdata[2:0];
+            12'h1D0: begin midi_d <= wdata; midi_we <= 1'b1; end
+            12'h1D4: vmode60 <= wdata[0];
+            12'h1B0: rtc_v[7:0] <= wdata;   12'h1B1: rtc_v[15:8] <= wdata;  12'h1B2: rtc_v[23:16] <= wdata; 12'h1B3: rtc_v[31:24] <= wdata;
+            12'h1B4: rtc_v[39:32] <= wdata; 12'h1B5: rtc_v[47:40] <= wdata; 12'h1B6: rtc_v[55:48] <= wdata; 12'h1B7: rtc_v[63:56] <= wdata;
+            12'h1B8: rtc_tgl <= ~rtc_tgl;
+            12'h180: begin hd_present[0] <= wdata[0]; hd_mount_tgl[0] <= ~hd_mount_tgl[0]; end
+            12'h184: hd_size0[7:0] <= wdata;  12'h185: hd_size0[15:8] <= wdata;  12'h186: hd_size0[23:16] <= wdata;  12'h187: hd_size0[31:24] <= wdata;
+            12'h188: begin hd_present[1] <= wdata[0]; hd_mount_tgl[1] <= ~hd_mount_tgl[1]; end
+            12'h18C: hd_size1[7:0] <= wdata;  12'h18D: hd_size1[15:8] <= wdata;  12'h18E: hd_size1[23:16] <= wdata;  12'h18F: hd_size1[31:24] <= wdata;
+            12'h1A8: if (mb_pend && wdata[7:4] == mb_tag) begin mb_pend <= 1'b0; hd_done_tgl <= mb_req; end
             12'h1F0: if (wdata[1]) dlog_ovf_clr_tgl <= ~dlog_ovf_clr_tgl;
             12'h1F3: dlog_pop <= 1'b1;
             default: ;
@@ -198,7 +243,7 @@ module st_regs #(
                 10'h000: wq <= {"T", "S", "T", "A"};
                 10'h001: wq <= {8'h00, 8'h01, 8'h02, 8'hC0};
                 10'h002: wq <= build;
-                10'h003: wq <= 32'h0000001F;
+                10'h003: wq <= 32'h0000003F;
                 10'h004: wq <= {24'd0, irq_en};
                 10'h005: wq <= {24'd0, cause};
                 10'h008: wq <= ddr_cal[31:0];
@@ -218,6 +263,16 @@ module st_regs #(
                 10'h040: wq <= {16'd0, 7'd0, ro[0], 7'd0, present[0]};
                 10'h044: wq <= {16'd0, 7'd0, ro[1], 7'd0, present[1]};
                 10'h070: wq <= {8'd0, 5'd0, mouse_btn, 16'd0};
+                10'h074: wq <= {24'd0, 1'b0, midi_free};
+                10'h075: wq <= {31'd0, vmode60};
+                10'h06C: wq <= rtc_v[31:0];
+                10'h06D: wq <= rtc_v[63:32];
+                10'h060: wq <= {31'd0, hd_present[0]};
+                10'h061: wq <= hd_size0;
+                10'h062: wq <= {31'd0, hd_present[1]};
+                10'h063: wq <= hd_size1;
+                10'h068: wq <= {24'd0, mb_tag, 1'b0, mb_unit, mb_wr, mb_pend};
+                10'h069: wq <= mb_lba;
                 10'h07C: wq <= {8'd0, 6'd0, d_hd[9:8], d_hd[7:0], 6'd0, o_q, ~de_s[1]};
                 default: ;
                 endcase

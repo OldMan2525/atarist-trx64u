@@ -1,0 +1,483 @@
+# TOML A of the Atari ST/STe core (MegaST): the gateware's registers as capabilities, written from what cores/atarist/rtl/st_regs.v decodes (page 0 of the core window,
+# cw_addr[16] = 0, cw_addr[15:12] = 0; the write decode is a `case (off)` on bytes, the read decode a `case (off[11:2])` on words). Draft of 5 Dec 2026 (the ST work repo,
+# upstream/app/gateware.toml), checked with tools/toml_a_list.py against st_regs.v. Page 6 (0x101A6000) is forwarded to the host's pixel layer (px_we / px_re) and is not
+# named here: the app reads none of it. The DDR2 window (TOS, IKBD ROM, cartridge, floppy images, frame buffers, Viking RAM and picture) is memory, not registers: its
+# offsets are in atarist_regs.h (AS_W_*). Blocks marked as the Amiga's in st_regs.v keep the A1200's names (cores/amiga1200/app/gateware.toml).
+[io]
+iobase = 0x10000000
+u2p_io_base = 0x10100000
+
+[identity]
+id = "ATST"
+block = "ident"
+
+# 000-00F: the ID "ATST" (byte 0 first), CAPS 0xC0 (page 6 = the host's pixel layer, RGB565), CAPS2 0x02, CORE_VER, BUILD (the host's USR_ACCESS), FEATURES 0x1F
+[[block]]
+name = "ident"
+module = "st_regs"
+owner = "base"
+address = 0x101A0000
+size = 0x10
+  [[block.property]]
+  name = "id"
+  offset = 0x00
+  width = 32
+  dir = "r"
+  [[block.property]]
+  name = "caps"
+  offset = 0x04
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "caps2"
+  offset = 0x05
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "core_ver"
+  offset = 0x06
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "build"
+  offset = 0x08
+  width = 32
+  dir = "r"
+  [[block.property]]
+  name = "features"
+  offset = 0x0C
+  width = 8
+  dir = "r"
+
+# 010 IRQ_EN, 014 IRQ_CAUSE (write 1 clears): b0 a frame is complete, b1 a floppy write is in the log, b6 output frame start, b7 page flip done
+[[block]]
+name = "irq"
+module = "st_regs"
+owner = "base"
+address = 0x101A0010
+size = 0x8
+  [[block.property]]
+  name = "irq_en"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+  [[block.property]]
+  name = "irq_cause"
+  offset = 0x04
+  width = 8
+  dir = "rw"
+
+# 020-027: the host's DDR2 calibration
+[[block]]
+name = "ddr_cal"
+module = "st_regs"
+owner = "base"
+address = 0x101A0020
+size = 0x8
+  [[block.property]]
+  name = "ddr_cal0"
+  offset = 0x00
+  width = 32
+  dir = "r"
+  [[block.property]]
+  name = "ddr_cal1"
+  offset = 0x04
+  width = 32
+  dir = "r"
+
+# 0A0 CTRL (b0 HOLD), 0A1 MEM_CFG, 0A2 MACH_CFG, 0A3 MISC_CFG, 0A4 FLOPPY_CFG (live write protect, S12), 0A5 KEY_CFG, 0A6 MOUSE_CFG, 0A7 JOY_CFG, 0A8 STATUS, 0AA FRAMES
+[[block]]
+name = "machine"
+module = "st_regs"
+owner = "core"
+address = 0x101A00A0
+size = 0xC
+  [[block.property]]
+  name = "ctrl"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "hold"
+    shift = 0
+    bits = 1
+  [[block.property]]
+  name = "mem_cfg"
+  offset = 0x01
+  width = 8
+  dir = "rw"
+  [[block.property]]
+  name = "mach_cfg"
+  offset = 0x02
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "ste"
+    shift = 0
+    bits = 1
+    [[block.property.field]]
+    name = "mste"
+    shift = 1
+    bits = 1
+    [[block.property.field]]
+    name = "blitter"
+    shift = 2
+    bits = 1
+    [[block.property.field]]
+    name = "mono"
+    shift = 3
+    bits = 1
+    [[block.property.field]]
+    name = "stereo"
+    shift = 4
+    bits = 1
+    [[block.property.field]]
+    name = "narrow"
+    shift = 5
+    bits = 1
+    [[block.property.field]]
+    name = "mono60"
+    shift = 6
+    bits = 1
+    [[block.property.field]]
+    name = "crop"
+    shift = 7
+    bits = 1
+  [[block.property]]
+  name = "misc_cfg"
+  offset = 0x03
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "tos192"
+    shift = 0
+    bits = 1
+    [[block.property.field]]
+    name = "cart"
+    shift = 1
+    bits = 1
+    [[block.property.field]]
+    name = "ste_joy"
+    shift = 2
+    bits = 1
+    [[block.property.field]]
+    name = "viking"
+    shift = 3
+    bits = 1
+  [[block.property]]
+  name = "floppy_cfg"
+  offset = 0x04
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "wp"
+    shift = 0
+    bits = 2
+  [[block.property]]
+  name = "key_cfg"
+  offset = 0x05
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "uk"
+    shift = 0
+    bits = 1
+  [[block.property]]
+  name = "mouse_cfg"
+  offset = 0x06
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "dy_up"
+    shift = 0
+    bits = 1
+    [[block.property.field]]
+    name = "inv_x"
+    shift = 1
+    bits = 1
+    [[block.property.field]]
+    name = "swap_btn"
+    shift = 2
+    bits = 1
+  [[block.property]]
+  name = "joy_cfg"
+  offset = 0x07
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "swap"
+    shift = 0
+    bits = 1
+    [[block.property.field]]
+    name = "port0_off"
+    shift = 1
+    bits = 1
+  [[block.property]]
+  name = "status"
+  offset = 0x08
+  width = 8
+  dir = "r"
+    [[block.property.field]]
+    name = "hold"
+    shift = 0
+    bits = 1
+    [[block.property.field]]
+    name = "running"
+    shift = 1
+    bits = 1
+    [[block.property.field]]
+    name = "paused"
+    shift = 2
+    bits = 1
+    [[block.property.field]]
+    name = "ikbd_ok"
+    shift = 3
+    bits = 1
+    [[block.property.field]]
+    name = "ikbd_blank"
+    shift = 4
+    bits = 1
+    [[block.property.field]]
+    name = "ikbd_to"
+    shift = 5
+    bits = 1
+    [[block.property.field]]
+    name = "ikbd_reset"
+    shift = 6
+    bits = 1
+    [[block.property.field]]
+    name = "viking"
+    shift = 7
+    bits = 1
+  [[block.property]]
+  name = "frames"
+  offset = 0x0A
+  width = 16
+  dir = "r"
+
+# 0AC FB_LATEST (b7 valid, b1:0 buffer), 0AF FRAME_SEQ, 0B0 FB_OVERRUNS, 0B2 SHORT_LINES (lines padded)
+[[block]]
+name = "video"
+module = "st_regs"
+owner = "core"
+address = 0x101A00AC
+size = 0x8
+  [[block.property]]
+  name = "fb_latest"
+  offset = 0x00
+  width = 8
+  dir = "r"
+    [[block.property.field]]
+    name = "buf"
+    shift = 0
+    bits = 2
+    [[block.property.field]]
+    name = "valid"
+    shift = 7
+    bits = 1
+  [[block.property]]
+  name = "frame_seq"
+  offset = 0x03
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "fb_overruns"
+  offset = 0x04
+  width = 16
+  dir = "r"
+  [[block.property]]
+  name = "short_lines"
+  offset = 0x06
+  width = 16
+  dir = "r"
+
+# 0B4 IKBD_SUM: the byte sum of the IKBD ROM the core loaded from the window
+[[block]]
+name = "ikbd"
+module = "st_regs"
+owner = "core"
+address = 0x101A00B4
+size = 0x2
+  [[block.property]]
+  name = "ikbd_sum"
+  offset = 0x00
+  width = 16
+  dir = "r"
+
+# 0B8 STAT_SEL, 0BC STAT_VAL (the selected counter: st_mem, audio, catch-up, floppy, mouse)
+[[block]]
+name = "stat"
+module = "st_regs"
+owner = "core"
+address = 0x101A00B8
+size = 0x8
+  [[block.property]]
+  name = "stat_sel"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+  [[block.property]]
+  name = "stat_val"
+  offset = 0x04
+  width = 32
+  dir = "r"
+
+# 0C0 X0_COL, 0C2 Y0_COL, 0C4 X0_MONO, 0C6 Y0_MONO: the frame writer's window offset in dots / lines
+[[block]]
+name = "window"
+module = "st_regs"
+owner = "core"
+address = 0x101A00C0
+size = 0x8
+  [[block.property]]
+  name = "x0_col"
+  offset = 0x00
+  width = 16
+  dir = "rw"
+  [[block.property]]
+  name = "y0_col"
+  offset = 0x02
+  width = 16
+  dir = "rw"
+  [[block.property]]
+  name = "x0_mono"
+  offset = 0x04
+  width = 16
+  dir = "rw"
+  [[block.property]]
+  name = "y0_mono"
+  offset = 0x06
+  width = 16
+  dir = "rw"
+
+# 0D0 FB_BASE (byte address of buffer 0), 0D4 FB_STRIDE
+[[block]]
+name = "fb"
+module = "st_regs"
+owner = "core"
+address = 0x101A00D0
+size = 0x8
+  [[block.property]]
+  name = "fb_base"
+  offset = 0x00
+  width = 32
+  dir = "rw"
+  [[block.property]]
+  name = "fb_stride"
+  offset = 0x04
+  width = 32
+  dir = "rw"
+
+# 100 + 16 * d: the two drives, +0 MOUNT (b0 present; a write announces the drive again), +1 RO, +4 SIZE (W, 0 = the core reads the BPB)
+[[block]]
+name = "floppy"
+module = "st_regs"
+owner = "core"
+address = 0x101A0100
+size = 0x18
+  [[block.property]]
+  name = "mount"
+  offset = 0x00
+  width = 8
+  count = 2
+  stride = 0x10
+  dir = "rw"
+  [[block.property]]
+  name = "ro"
+  offset = 0x01
+  width = 8
+  count = 2
+  stride = 0x10
+  dir = "rw"
+  [[block.property]]
+  name = "size"
+  offset = 0x04
+  width = 32
+  count = 2
+  stride = 0x10
+  dir = "w"
+
+# 1C0 MOUSE_DX, 1C1 MOUSE_DY (sends the pair), 1C2 MOUSE_BTN
+[[block]]
+name = "mouse"
+module = "st_regs"
+owner = "core"
+address = 0x101A01C0
+size = 0x3
+  [[block.property]]
+  name = "dx"
+  offset = 0x00
+  width = 8
+  dir = "w"
+  [[block.property]]
+  name = "dy"
+  offset = 0x01
+  width = 8
+  dir = "w"
+  [[block.property]]
+  name = "btn"
+  offset = 0x02
+  width = 8
+  dir = "rw"
+
+# 1D0 MIDI_TX (S16): W one MIDI byte to the ST's MIDI IN (st_midi, 31250 baud), R free FIFO slots 0..64
+[[block]]
+name = "midi"
+module = "st_regs"
+owner = "core"
+address = 0x101A01D0
+size = 0x1
+  [[block.property]]
+  name = "tx"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+
+# 1D4 VMODE (S18): b0 the idle raster 60 Hz (501 x 263) / 50 Hz (504 x 312), reset 1 in st_regs.v (gateware.toml has no reset key); written by the "Video system" op (atarist.set_vsys)
+[[block]]
+name = "vsys"
+module = "st_regs"
+owner = "core"
+address = 0x101A01D4
+size = 0x1
+  [[block.property]]
+  name = "vmode"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+
+# 1F0 DLOG_STATUS (b0 not empty, b1 overflow: write 1 clears), 1F1 DLOG_TRACK, 1F2 DLOG_DRIVE, 1F3 DLOG_POP
+[[block]]
+name = "dlog"
+module = "st_regs"
+owner = "core"
+address = 0x101A01F0
+size = 0x4
+  [[block.property]]
+  name = "status"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "not_empty"
+    shift = 0
+    bits = 1
+    [[block.property.field]]
+    name = "overflow"
+    shift = 1
+    bits = 1
+  [[block.property]]
+  name = "track"
+  offset = 0x01
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "drive"
+  offset = 0x02
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "pop"
+  offset = 0x03
+  width = 8
+  dir = "w"

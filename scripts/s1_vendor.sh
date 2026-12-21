@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # S1 for the Atari ST port: branch + vendor MegaST sources into the TRX tree. Lives in the work repo, not in the TRX repo.
-#   bash ~/atarist-sim/scripts/s1_vendor.sh vendor    branch atarist-core from upstream/main, copy the files of
+#   bash ~/atarist-plan/scripts/s1_vendor.sh vendor    branch atarist-core from upstream/main, copy the files of
 #                                                      scripts/s1_files.txt, write NOTICE, fold the RTL patch
-#   bash ~/atarist-sim/scripts/s1_vendor.sh check     the three S1 checks (status, IKBD firmware, sha256)
-#   bash ~/atarist-sim/scripts/s1_vendor.sh commit    one commit "S1: vendor MegaST sources" (after check is OK)
+#   bash ~/atarist-plan/scripts/s1_vendor.sh check     the three S1 checks (status, IKBD firmware, sha256)
+#   bash ~/atarist-plan/scripts/s1_vendor.sh commit    one commit "S1: vendor MegaST sources" (after check is OK)
 # Idempotent: vendor rewrites cores/atarist/rtl/src and NOTICE from scratch. MegaST is only read.
 # Overrides (tests): MEGAST=<MegaST checkout> TRX=<TRX64U-MultiCore checkout> NO_FETCH=1 SKIP_COMMIT_CHECK=1
 set -euo pipefail

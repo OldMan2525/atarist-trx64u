@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# S8 floppy sector server (rtl/st_fdd.v). Lives in the work repo; build output goes to ~/atarist-sim/s8_out (ignored by git).
-#   bash ~/atarist-sim/scripts/s8.sh bench    iverilog, no ST sim, no ROM, no TRX tree. Needs only MegaST's pristine
+# S8 floppy sector server (rtl/st_fdd.v). Lives in the work repo; build output goes to ~/atarist-plan/s8_out (ignored by git).
+#   bash ~/atarist-plan/scripts/s8.sh bench    iverilog, no ST sim, no ROM, no TRX tree. Needs only MegaST's pristine
 #                                              ~/MegaST/CORE/AtariST_MiSTer/rtl/fdc1772/{fdc1772.sv,floppy.v} (never modified):
 #                                              check 1  sim/s8/tb_st_fdd.v FDC=0   randomised protocol model on a gated clock (3 seeds, different e_ port / stall mixes)
 #                                              check 2  sim/s8/tb_st_fdd.v FDC=1   the real fdc1772 driven like a 68000 drives a WD1772 (8 scenarios, one process each)
 #                                              and 3 negative controls (must FAIL). Several minutes with 2 cores (check 2 is the long one).
-#   bash ~/atarist-sim/scripts/s8.sh rand|fdc   one check only
-#   bash ~/atarist-sim/scripts/s8.sh lint       verilator --lint-only -Wall of st_fdd.v (side check)
+#   bash ~/atarist-plan/scripts/s8.sh rand|fdc   one check only
+#   bash ~/atarist-plan/scripts/s8.sh lint       verilator --lint-only -Wall of st_fdd.v (side check)
 # Passes when every run prints PASS and every control prints FAIL.
 set -euo pipefail
 
-PLAN=${PLAN:-~/atarist-sim}
+PLAN=${PLAN:-~/atarist-plan}
 OUT=$PLAN/s8_out
 FDCDIR=${FDCDIR:-~/MegaST/CORE/AtariST_MiSTer/rtl/fdc1772}
 R=$PLAN/rtl

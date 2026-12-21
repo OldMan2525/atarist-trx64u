@@ -18,6 +18,7 @@
 #include "hk_defaults.h"
 #include "regset.h"
 #include "video.h"
+#include "usb_midi.h"      // S16: USB MIDI keyboard -> the ST's MIDI IN
 #include <stdio.h>
 #include <string.h>
 
@@ -142,6 +143,14 @@ static int op_as_poll(CoreCtx *c, const OpArgs &, OpOut &o)
 {
     static uint32_t last;
     o.more = engines_poll(c);
+    // S16: USB MIDI -> MIDI_TX (st_midi: 64-byte FIFO, 31250 baud). Only what the FIFO has room for; the rest waits in the driver's ring.
+    if (c->started && !c->frozen && usb_midi_avail()) {
+        int room = c->io->rd(AS_MIDI_TX) & 0x7F;
+        uint8_t b[64];
+        int n = usb_midi_get(b, room < 64 ? room : 64);
+        for (int i = 0; i < n; i++) c->io->wr(AS_MIDI_TX, b[i]);
+        if (n) o.more = 1;
+    }
     uint32_t now = c->io->now_ms();
     // S14: the Viking card's picture (STATUS b7, set by the core once the driver uses the card) replaces the ST's on the layer
     static int vik_shown = 0;
@@ -191,6 +200,7 @@ static void atarist_register(OpRegistry &r)
 // Hold: the disks are made consistent in their files, the machine is held (CTRL.HOLD; the core flushes its cache), the images are announced again.
 static int as_init(CoreCtx *c, char *, int)
 {
+    usb_midi_enable(true);                       // S16: claim a USB MIDI keyboard from now on
     engines_before_hold(c);
     c->io->wr(AS_CTRL, AS_HOLD);
     c->io->mode_reset(true);
@@ -223,7 +233,7 @@ static int as_release(CoreCtx *c, char *, int)
     return 0;
 }
 
-static const char *const caps[] = { "floppy", "mouse" };
+static const char *const caps[] = { "floppy", "mouse", "midi" };
 static const char ST_ID[4] = { 'A', 'T', 'S', 'T' };   // st_regs.v answers {"T","S","T","A"} (byte 3 first): tools/check_core_id.py compares
 
 // ---- the record ------------------------------------------------------------------------------------------------------------------------

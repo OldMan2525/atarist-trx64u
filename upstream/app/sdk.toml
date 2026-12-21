@@ -1,0 +1,46 @@
+# TOML B of the Atari ST's app (T<NN> P3, as the Amiga 500's and the Amiga 1200's, T239.5 D15, T213.3): what its own app is linked from. The app is built from the SDK package alone
+# (tools/sdk_core_app.sh, ci/trxapps.sh); its link holds the base's archives, the sources the base compiles for the core, the libraries named below and the blocks its TOML A names.
+[app]
+name = "atarist"
+# the packers put desc.toml into the .cor as record 6 and the app takes the core's data from it (coreapp/src/bundle.cc)
+desc_record = true
+# the symbol of the core's descriptor (the library atarist below defines it); the core table of this app holds this core only
+desc = "atarist_desc"
+# TOML A: the core's own (gateware.toml: st_regs, checked against the RTL by tools/toml_a_list.py) and the blocks of the host's TOML A that the shared drivers (hw.cc) name: the host's
+# mode register (cart_regs: the hold and the release), the ICAP blocks of the loader and the partition control (the way back to the host), audio_master (Volume and Tone). The ST's flat
+# design carries a copy of the host (cores/atarist/mono/host), as the Amigas' do. No IEC bus, 1541, cartridge, ring, DMA window or command interface.
+toml_a = "gateware.toml"
+base_toml_a = "host.toml"
+base_blocks = ["cart_regs", "icap_id", "icap_data", "icap_enable", "icap_count", "audio_master"]
+
+# The core's own code: its descriptor and hooks (hold, release, the poll, the IKBD ROM's put, Mount DF0 and reset), the register map through drvtab.h.
+[[library]]
+name = "atarist"
+sources = ["atarist.cc", "usb_midi.cc"]                  # S16: usb_midi.cc is referenced by atarist.cc, so its driver registration links
+headers = ["atarist_regs.h", "hk_defaults.h", "usb_midi.h"]
+needs = ["mouse"]
+# T239.5 D4: the tests of the library by the step of the matrix (units of tests/coreapp/run.sh built as this app: stapp, the group atarist): service = the data description of desc.toml
+# against the compiled-in descriptor (descgen) and the window slots' read-only flag and size before the mount (winslot)
+tests = { service = ["atarist_descgen", "atarist_winslot"] }
+
+# The USB mouse (the descriptor's MouseSinkSpec, caps "mouse"): engines.cc and baseset.cc call its table "mouse" (the mouse sink, Mouse Sensitivity and Mouse Acceleration)
+[[library]]
+name = "mouse"
+sources = ["mousesink.cc", "mouse_exports.cc", "mouse_board.cc"]
+headers = ["mousesink.h", "mouse_api.h"]
+exports = [{ name = "mouse", major = 1, table = "mouse_table" }]
+init = "mouse_lib_init"
+
+# The cluster link map of an open FatFs file: the file manager's CoreFs seeks through it (as the Amigas)
+[[library]]
+name = "fastseek"
+sources = ["fastseek.cc", "fastseek_exports.cc"]
+headers = ["fastseek.h", "fastseek_api.h"]
+bind = "fastseek_bind"
+
+# The FTP medium's client for the Library's FTP folder: the ST mounts an .st image from an FTP host as the Amigas do
+[[library]]
+name = "ftp"
+sources = ["ftp_client.cc", "ftp_exports.cc"]
+headers = ["ftp_client.h", "ftp_api.h"]
+bind = "ftp_bind"

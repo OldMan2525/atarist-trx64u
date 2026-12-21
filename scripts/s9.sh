@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 # S9 Mono shell and synth for the Atari ST core. Lives in the work repo; builds in the TRX tree (~/TRX64U-MultiCore, branch atarist-core).
-#   bash ~/atarist-sim/scripts/s9.sh prep      switch the TRX tree to atarist-core, copy the RTL, fold the MegaST patches into rtl/megast-trx.patch,
+#   bash ~/atarist-plan/scripts/s9.sh prep      switch the TRX tree to atarist-core, copy the RTL, fold the MegaST patches into rtl/megast-trx.patch,
 #                                               make cores/atarist/mono (core.toml, build.sh, build_mono.tcl, st_timing.xdc, host copy), then check
-#   bash ~/atarist-sim/scripts/s9.sh check     the S9 checks 1-5 (no Vivado)
-#   bash ~/atarist-sim/scripts/s9.sh commit    one commit "S9: Mono shell and synth" in the TRX tree (after check is OK)
-#   bash ~/atarist-sim/scripts/s9.sh synth     build.sh --stop synth in the vivado-env:2024.1 container (about 10-15 min; run it in tmux), then report
-#   bash ~/atarist-sim/scripts/s9.sh report    the utilisation of core + glue from the synth reports (also after route: ROUTED=1)
-#   bash ~/atarist-sim/scripts/s9.sh route     the full build (30-60 min, tmux), then route_status, WNS and the utilisation
-#   bash ~/atarist-sim/scripts/s9.sh exp       diagnosis of the hang after synth_design: two variants in parallel, 20 min limit
-#   bash ~/atarist-sim/scripts/s9.sh paths     the ST clock's worst paths and the BUFGCE CE paths from the routed checkpoint (side check)
-#   bash ~/atarist-sim/scripts/s9.sh clk       timing diagnosis (s9_clk.tcl): is the ST clock group applied, what misses without it (DCP=...)
+#   bash ~/atarist-plan/scripts/s9.sh check     the S9 checks 1-5 (no Vivado)
+#   bash ~/atarist-plan/scripts/s9.sh commit    one commit "S9: Mono shell and synth" in the TRX tree (after check is OK)
+#   bash ~/atarist-plan/scripts/s9.sh synth     build.sh --stop synth in the vivado-env:2024.1 container (about 10-15 min; run it in tmux), then report
+#   bash ~/atarist-plan/scripts/s9.sh report    the utilisation of core + glue from the synth reports (also after route: ROUTED=1)
+#   bash ~/atarist-plan/scripts/s9.sh route     the full build (30-60 min, tmux), then route_status, WNS and the utilisation
+#   bash ~/atarist-plan/scripts/s9.sh exp       diagnosis of the hang after synth_design: two variants in parallel, 20 min limit
+#   bash ~/atarist-plan/scripts/s9.sh paths     the ST clock's worst paths and the BUFGCE CE paths from the routed checkpoint (side check)
+#   bash ~/atarist-plan/scripts/s9.sh clk       timing diagnosis (s9_clk.tcl): is the ST clock group applied, what misses without it (DCP=...)
 # Idempotent: prep rewrites cores/atarist/rtl/st_*.v, megast-trx.patch and cores/atarist/mono from the work repo every time.
 set -euo pipefail
-PLAN=${PLAN:-$HOME/atarist-sim}
+PLAN=${PLAN:-$HOME/atarist-plan}
 TRX=${TRX:-$HOME/TRX64U-MultiCore}
-BR=atarist-core
+BR=${BR:-atarist-core}
 D=cores/atarist
 BD=build_mono_atarist
 OUT=$PLAN/s9_out
-OWN="st_core st_regs st_eport st_mem st_ce st_ikbd_ce ikbd_rom_ld st_pixw st_font5x7 st_fdd st_afifo_rr st_keys st_joy st_mouse st_audio st_fdwp st_vfb layer2_atarist"
+OWN="st_core st_regs st_eport st_mem st_ce st_ikbd_ce ikbd_rom_ld st_pixw st_font5x7 st_fdd st_afifo_rr st_keys st_joy st_mouse st_audio st_fdwp st_vfb st_midi st_hdd st_bmux layer2_atarist"
 fatal() { echo "FATAL: $*"; exit 1; }
 mkdir -p "$OUT"
 

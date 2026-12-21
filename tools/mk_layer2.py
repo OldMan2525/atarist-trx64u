@@ -40,6 +40,9 @@ core = """    // the machine, its memory, picture, sound, input and registers: s
         .px_ev_flip(px_ev_flip), .build(usr_access), .ddr_cal(ddr_cal), .drv_led(a_drv_led));
     assign c64_halted = a_paused;
     assign c64_leds = {4'b0000, a_running};
+    // S18 (0.3.x, T259): the machine's line and frame syncs for the host's A/V port (top.v counts lines per frame -> av_v60): from st_core's
+    // idle raster (pix_x / pix_y, sys_clk), as the Amiga's layer 2 gives its own; only where layer2_amiga.v has these ports (0.3.x)
+    __AVSYNC__
 
     // the application's DMA window is not served (it answers at once, as the Amiga core does)
     (* ASYNC_REG = "TRUE" *) reg [2:0] dq = 3'b000;
@@ -48,6 +51,7 @@ core = """    // the machine, its memory, picture, sound, input and registers: s
     assign dma_done_tgl = dma_done_r;
     assign dma_rdata_q = 8'h00;"""
 s = s[:a] + core + s[b:]
+s = s.replace("    __AVSYNC__", "    assign av_hs = (pix_x == 10'd0);\n    assign av_vs = (pix_y == 9'd0);" if "output wire av_hs" in s else "    // (no av_hs / av_vs ports in this tree)")
 sub1("    assign drive_dbg = {a_frame_done, 255'd0};", "    assign drive_dbg = 256'd0;")
 sub1("    assign drive_leds_n = {1'b1, ~a_drv_hd, ~a_drv_led};", "    assign drive_leds_n = {2'b11, ~a_drv_led};")
 # the comment lines about drive_dbg[255] no longer apply

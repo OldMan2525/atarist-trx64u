@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # S11 First board test of the Atari ST core. Lives in the work repo; works on the TRX tree (~/TRX64U-MultiCore, branch atarist-core).
-#   bash ~/atarist-sim/scripts/s11.sh prep       s9.sh prep (copies rtl/*.v incl. the S11 grey-palette change into the TRX tree, checks 1-5) + S11 marker check
-#   bash ~/atarist-sim/scripts/s11.sh commit     one commit "S11: ..." in the TRX tree (idempotent; build_core.sh builds only committed state)
-#   bash ~/atarist-sim/scripts/s11.sh roms       the ROM files in ~/atarist-roms: sizes, sha256, the names the app accepts (never copied anywhere)
-#   bash ~/atarist-sim/scripts/s11.sh where      where the TRX docs say ROMs go on the stick (greps docs/manual/12-roms.md; prints, changes nothing)
-#   bash ~/atarist-sim/scripts/s11.sh patchtest  mk_st_src.py (used by the build_core.sh lane) against GNU patch -p2 on the committed sources, seconds
-#   bash ~/atarist-sim/scripts/s11.sh build      preflight (clean, committed, on atarist-core) + `build_core.sh atarist` (30-60 min: run it in tmux)
-#   bash ~/atarist-sim/scripts/s11.sh artifact   the new .cfw/.cor: name, size, sha256, the route WNS of the build it came from
-#   bash ~/atarist-sim/scripts/s11.sh stick      the copy list for the C64 Ultimate's USB stick (names and sha256; prints, copies nothing)
+#   bash ~/atarist-plan/scripts/s11.sh prep       s9.sh prep (copies rtl/*.v incl. the S11 grey-palette change into the TRX tree, checks 1-5) + S11 marker check
+#   bash ~/atarist-plan/scripts/s11.sh commit     one commit "S11: ..." in the TRX tree (idempotent; build_core.sh builds only committed state)
+#   bash ~/atarist-plan/scripts/s11.sh roms       the ROM files in ~/atarist-roms: sizes, sha256, the names the app accepts (never copied anywhere)
+#   bash ~/atarist-plan/scripts/s11.sh where      where the TRX docs say ROMs go on the stick (greps docs/manual/12-roms.md; prints, changes nothing)
+#   bash ~/atarist-plan/scripts/s11.sh patchtest  mk_st_src.py (used by the build_core.sh lane) against GNU patch -p2 on the committed sources, seconds
+#   bash ~/atarist-plan/scripts/s11.sh build      preflight (clean, committed, on atarist-core) + `build_core.sh atarist` (30-60 min: run it in tmux)
+#   bash ~/atarist-plan/scripts/s11.sh artifact   the new .cfw/.cor: name, size, sha256, the route WNS of the build it came from
+#   bash ~/atarist-plan/scripts/s11.sh stick      the copy list for the C64 Ultimate's USB stick (names and sha256; prints, copies nothing)
 # Idempotent: prep and commit can be run again. Never puts a ROM, .mem, image or frame into any repo.
 set -euo pipefail
-PLAN=${PLAN:-$HOME/atarist-sim}
+PLAN=${PLAN:-$HOME/atarist-plan}
 TRX=${TRX:-$HOME/TRX64U-MultiCore}
 ROMS=${ROMS:-$HOME/atarist-roms}
 ART=${ART:-$HOME/trx64-artifacts}
-BR=atarist-core
+BR=${BR:-atarist-core}
 D=cores/atarist
 BD=build_mono_atarist
 OUT=$PLAN/s11_out
@@ -105,7 +105,7 @@ stage_build() {
   command -v build_core.sh >/dev/null || fatal "build_core.sh is not on the PATH (~/bin)"
   cd "$TRX"
   [ -z "$(git status --porcelain)" ] || { git status --short | head -5; fatal "tree not clean: build_core.sh builds only committed state (s11.sh commit)"; }
-  git log -1 --format=%s | grep -q -E "^S1[1-5]:" || fatal "HEAD is not an S11-S15 commit (prep, then commit)"
+  git log -1 --format=%s | grep -q -E "^S1[1-8]:" || fatal "HEAD is not an S11-S15 commit (prep, then commit)"
   command -v tmux >/dev/null && [ -z "${TMUX:-}" ] && echo "WARN: not inside tmux (tmux new -s build); an ssh drop kills a 30-60 min build"
   echo "build: $(git log --oneline -1)"
   stage_patchtest

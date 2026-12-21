@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# S7 keys, mouse, joystick, audio. Lives in the work repo; build output goes to ~/atarist-sim/s7_out (ignored by git).
-#   bash ~/atarist-sim/scripts/s7.sh bench     iverilog, pure RTL (no ROM, no TRX tree, no ST sim; needs only MegaST's ikbd/ps2.sv from ~/MegaST, never modified):
+# S7 keys, mouse, joystick, audio. Lives in the work repo; build output goes to ~/atarist-plan/s7_out (ignored by git).
+#   bash ~/atarist-plan/scripts/s7.sh bench     iverilog, pure RTL (no ROM, no TRX tree, no ST sim; needs only MegaST's ikbd/ps2.sv from ~/MegaST, never modified):
 #                                               check 1  sim/s7/tb_keys.v   rtl/st_keys.v + rtl/st_joy.v   every printed symbol of the C64 keyboard (plain / LSHIFT / RSHIFT,
 #                                                                           US and UK keymap) against an independent model of the ST keymaps, layers, chords, joystick ports
 #                                               check 2 sim/s7/tb_mouse.v   rtl/st_mouse.v + rtl/st_ikbd_ce.v + ps2.sv   9 runs, quadrature counted on ps2.sv's own outputs
 #                                               check 3 sim/s7/tb_audio.v   rtl/st_audio.v + rtl/st_ce.v   6 runs (stalls 0 / 2.6 / 3.6 %, a 6 ms stall, DC, a 14 ms stall)
 #                                               and 4 negative controls (must FAIL). About 10-15 min with 4 cores, longer with 2.
-#   bash ~/atarist-sim/scripts/s7.sh lint      verilator --lint-only -Wall of the four RTL files (side check)
-#   bash ~/atarist-sim/scripts/s7.sh keys|mouse|audio   one check only
+#   bash ~/atarist-plan/scripts/s7.sh lint      verilator --lint-only -Wall of the four RTL files (side check)
+#   bash ~/atarist-plan/scripts/s7.sh keys|mouse|audio   one check only
 # Passes when every run prints PASS and every control prints FAIL.
 set -euo pipefail
 
-PLAN=${PLAN:-~/atarist-sim}
+PLAN=${PLAN:-~/atarist-plan}
 OUT=$PLAN/s7_out
 PS2SV=${PS2SV:-~/MegaST/CORE/AtariST_MiSTer/rtl/ikbd/ps2.sv}
 R=$PLAN/rtl

@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
-# S3 st_mem bench. Lives in the work repo; build output goes to ~/atarist-sim/s3_out (ignored by git).
-#   bash ~/atarist-sim/scripts/s3.sh bench [n]      Verilator: st_mem + st_ce + DDR2 model vs a reference array, n accesses (default
+# S3 st_mem bench. Lives in the work repo; build output goes to ~/atarist-plan/s3_out (ignored by git).
+#   bash ~/atarist-plan/scripts/s3.sh bench [n]      Verilator: st_mem + st_ce + DDR2 model vs a reference array, n accesses (default
 #                                                    1,000,000) in three DDR2 / frame-writer-burst configurations, plus the negative
 #                                                    control (hold off: the assertions must fire). ~1 min.
-#   bash ~/atarist-sim/scripts/s3.sh bench_iv [n]   the same bench A on iverilog (default 200,000 accesses; 1M takes ~5 min)
-#   bash ~/atarist-sim/scripts/s3.sh build         check 2: copy the S2 work tree to ~/atarist-work/megast-s3, apply patches/megast-s3.patch, add
+#   bash ~/atarist-plan/scripts/s3.sh bench_iv [n]   the same bench A on iverilog (default 200,000 accesses; 1M takes ~5 min)
+#   bash ~/atarist-plan/scripts/s3.sh build         check 2: copy the S2 work tree to ~/atarist-work/megast-s3, apply patches/megast-s3.patch, add
 #                                                   rtl/st_mem.v, rtl/st_ce.v, sim/s3/st_rt.v (+ _eng.h), build simst with the real st_mem
 #                                                   (second Verilated model Vst_rt) next to the S2 model, which stays as the lockstep shadow
-#   bash ~/atarist-sim/scripts/s3.sh run [n]       ST_RT=1 simst on EmuTOS, n frames (default 380, ~45 min), then compare
-#   bash ~/atarist-sim/scripts/s3.sh smoke         12 frames (~2 min): the S3 lines only, to see that it runs; S3_BREAK=<edge> is the control
-#   bash ~/atarist-sim/scripts/s3.sh compare       only the comparison with S0 and S2 run a
+#   bash ~/atarist-plan/scripts/s3.sh run [n]       ST_RT=1 simst on EmuTOS, n frames (default 380, ~45 min), then compare
+#   bash ~/atarist-plan/scripts/s3.sh smoke         12 frames (~2 min): the S3 lines only, to see that it runs; S3_BREAK=<edge> is the control
+#   bash ~/atarist-plan/scripts/s3.sh compare       only the comparison with S0 and S2 run a
 # Needs the TRX tree (~/TRX64U-MultiCore) only for host/sim/mig_ui_model.v (the DDR2 UI model). OSS CAD Suite from S0.
 set -euo pipefail
 
-PLAN=~/atarist-sim
-REF=$(cd "$(dirname "${BASH_SOURCE[0]}")/../sim/reference" && pwd)   # committed reference hashes
+PLAN=~/atarist-plan
 TRX=~/TRX64U-MultiCore
 OUT=$PLAN/s3_out
 TOS=~/atarist-roms/etos192uk.img
@@ -102,8 +101,8 @@ stage_compare() {
   local d f
   [ -f "$OUT/run.sha256" ] || { echo "FATAL: no run yet"; exit 1; }
   grep -E '^S3 ' "$OUT/run.log"
-  cmp_runs "S3 vs S0  (st_mem = upstream)   " "$REF/s0_out.sha256" "$OUT/run.sha256"
-  [ -f "$REF/s2_a.sha256" ] && cmp_runs "S3 vs S2 run a                    " "$REF/s2_a.sha256" "$OUT/run.sha256"
+  cmp_runs "S3 vs S0  (st_mem = upstream)   " "$PLAN/s0_out.sha256" "$OUT/run.sha256"
+  [ -f "$PLAN/s2_a.sha256" ] && cmp_runs "S3 vs S2 run a                    " "$PLAN/s2_a.sha256" "$OUT/run.sha256"
   d=$(grep -E '\./f_379\.ppm$' "$OUT/run.sha256" | cut -c1-16 || true)
   echo "f_379 S3: ${d:-missing}  (S0 desktop 6ffe4839a5d0bf1f)"
   f=$(grep -c 'MISMATCH' "$OUT/run.log" || true)

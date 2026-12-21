@@ -1,0 +1,416 @@
+# The Atari ST's data description (T239.3 D17, record 6 of its .cor): the same data as the compiled-in descriptor of cores/atarist/app/lib/atarist.cc (MegaST's atarist_m65:
+# fx68k 68000, GST MCU and shifter, MFP, YM2149, fdc1772, Blitter, HD6301 IKBD, as a large flat core). The unit atarist_descgen compiles this file with the real tool, reads it
+# back with the real reader and compares it field by field with that descriptor. Registers are named as "block.property" of the TOML A (gateware.toml: st_regs).
+toml_a = "gateware.toml"
+machine_info = "Machine,RAM size,Screen type"
+
+[core]
+id = "ATST"                            # st_regs.v answers {"T","S","T","A"} (byte 3 first)
+name = "Atari ST/STe (MegaST, 68000)"   # cores/atarist/mono/core.toml `name`
+title = "Atari ST"
+short_title = "ST"
+folder = "atarist"                     # roms/atarist: the TOS images and the IKBD ROM
+store = "Atari ST Settings"
+min_contract = 1
+reset_ms = 20
+service_op = "atarist.poll"            # media.poll, the Viking card's picture, one console line every 10 s
+service_period_ms = 5
+core_id = "atarist"
+caps = ["floppy", "mouse"]
+
+# 640 x 400 RGB565 at scale 2 on 1920 x 1080 (x0 320, y0 140); four buffers 0x80000 apart, the registers say where (PLAN.md S6)
+[video]
+w = 640
+h = 400
+scale = 2
+x0 = 320
+y0 = 140
+fb_base = 0x01500000
+fb_stride = 0x00080000
+nbuf = 4
+reg_latest = "video.fb_latest"
+reg_seq = "video.frame_seq"
+reg_fb_base = "fb.fb_base"
+reg_fb_stride = "fb.fb_stride"
+bpp = 2
+
+# S14: the Viking card's picture, 1280 x 1024 RGB565 at scale 1 (x0 320, y0 28), one buffer that st_vfb keeps current (no flips, no base or stride registers). h60 = 1024: the
+# visible window is the card's (T194 D7, PR #220).
+[alt_video]
+w = 1280
+h = 1024
+scale = 1
+x0 = 320
+y0 = 28
+fb_base = 0x01A00000
+fb_stride = 0
+nbuf = 1
+reg_latest = "video.fb_latest"
+reg_seq = "video.frame_seq"
+reg_fb_base = 0
+reg_fb_stride = 0
+bpp = 2
+h60 = 1024
+
+[freeze]
+reg_status = "machine.status"
+mask = 0x04                            # machine.status.paused
+timeout_ms = 200
+
+# the menu hotkey (C= + RUN/STOP + RESTORE; F7 > Hotkeys), as the Amiga cores: CTRL and C= are ST keys (hk_defaults.h hk_amiga)
+[hotkeys]
+mod = [61, 63]
+actions = [64, 40, 43, 17, 34, 41, 255]
+pc_keys = true
+
+[[core_setting]]
+key = "TOS file (at reload)"
+label = "TOS file"
+when = "reset"
+romset_choice = true
+
+[[core_setting]]
+key = "RAM size (at next reset)"
+label = "RAM size"
+values = ["512K", "1M", "2M", "4M"]
+when = "reset"
+reg_bind = { reg = "machine.mem_cfg", shift = 0, mask = 3 }
+
+[[core_setting]]
+key = "Machine (at next reset)"
+label = "Machine"
+values = ["ST", "STe"]
+when = "reset"
+reg_bind = { reg = "machine.mach_cfg", shift = 0, mask = 1 }
+
+[[core_setting]]
+key = "Screen type (at next reset)"
+label = "Screen type"
+values = ["Colour", "Mono"]
+when = "reset"
+reg_bind = { reg = "machine.mach_cfg", shift = 3, mask = 1 }
+
+[[core_setting]]
+key = "Blitter in ST mode (at next reset)"
+label = "Blitter in ST mode"
+values = ["Off", "On"]
+when = "reset"
+reg_bind = { reg = "machine.mach_cfg", shift = 2, mask = 1 }
+
+[[core_setting]]
+key = "Border (at next reset)"
+label = "Border"
+values = ["Narrow", "Wide", "Hidden"]
+when = "reset"
+reg_bind = { reg = "machine.mach_cfg", shift = 0, mask = 0xA0, bytes = [0x20, 0x00, 0xA0] }   # b5 narrow, b7 crop (hidden = narrow + crop)
+
+[[core_setting]]
+key = "Viking card (at next reset)"
+label = "Viking card"
+values = ["Off", "On"]
+when = "reset"
+reg_bind = { reg = "machine.misc_cfg", shift = 3, mask = 1 }   # S14: 1280 x 1024 mono, driver mist_vhi.prg (the release hook keeps it)
+
+[[core_setting]]
+key = "Floppy write protect"
+label = "Floppy write protect"
+values = ["No", "Yes"]
+reg_bind = { reg = "machine.floppy_cfg", shift = 0, mask = 3, bytes = [0x00, 0x03] }   # S12: live, both drives; TOS sees the change as a disk change
+
+[[core_setting]]
+key = "Keyboard layout"
+group = "input"
+values = ["US", "UK"]
+reg_bind = { reg = "machine.key_cfg", shift = 0, mask = 1 }
+
+[[core_setting]]
+key = "Joystick ports"
+group = "input"
+values = ["Normal", "Swapped"]
+reg_bind = { reg = "machine.joy_cfg", shift = 0, mask = 1 }
+
+[[core_setting]]
+key = "Joystick port 0"
+group = "input"
+values = ["On", "Off"]
+reg_bind = { reg = "machine.joy_cfg", shift = 0, mask = 2, bytes = [0x00, 0x02] }
+
+[[core_setting]]
+key = "Mouse Y direction"
+group = "input"
+values = ["Normal", "Inverted"]
+reg_bind = { reg = "machine.mouse_cfg", shift = 0, mask = 1 }
+
+[[core_setting]]
+key = "Mouse X direction"
+group = "input"
+values = ["Normal", "Inverted"]
+reg_bind = { reg = "machine.mouse_cfg", shift = 1, mask = 1 }
+
+[[core_setting]]
+key = "Mouse buttons"
+group = "input"
+values = ["Normal", "Swapped"]
+reg_bind = { reg = "machine.mouse_cfg", shift = 2, mask = 1 }
+
+# S18 (notes/large-core-60hz-menu-recipe.md, rix-multicore-management): the HDMI family and the idle raster (VMODE b0: the A/V port's 60 / 50 Hz)
+[[core_setting]]
+key = "Video system"
+values = ["PAL", "NTSC", "PAL-60"]
+default = 1
+apply = "atarist.set_vsys"
+
+[[core_setting]]
+key = "LED Load Indicator"
+values = ["On", "Off"]
+apply = "led.load"
+
+[[core_setting]]
+key = "Mouse Sensitivity"
+label = "Mouse sensitivity"
+group = "input"
+values = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"]
+default = 7
+base = 1
+apply = "mouse.sens"
+
+[[core_setting]]
+key = "Mouse Acceleration"
+label = "Mouse acceleration"
+group = "input"
+values = ["Off", "Adaptive"]
+apply = "mouse.accel"
+
+[[task]]
+label = "Reset"
+op = "machine.cold_reset"
+closes_menu = true                     # reloads TOS when the choice names another file
+
+[[task]]
+label = "Reload TOS, Reset"
+op = "machine.reload_roms"
+closes_menu = true
+
+[[task]]
+label = "Eject DF0"
+op = "window.eject"
+bind = [ { arg = "slot", int = 0 } ]
+
+[[task]]
+label = "Eject DF1"
+op = "window.eject"
+bind = [ { arg = "slot", int = 1 } ]
+
+# S17: the two ACSI hard disks (targets 0 and 1), served sector by sector (the base's sector-server media kind)
+[[task]]
+label = "Eject HD0"
+op = "sectors.eject"
+bind = [ { arg = "unit", int = 0 } ]
+
+[[task]]
+label = "Eject HD1"
+op = "sectors.eject"
+bind = [ { arg = "unit", int = 1 } ]
+
+[[media]]
+name = "DF0"
+state = "atarist.df0.image"
+eject_op = "window.eject"
+eject_bind = [ { arg = "slot", int = 0 } ]
+exts = ".st"
+mount = "Mount DF0"
+
+[[media]]
+name = "DF1"
+state = "atarist.df1.image"
+eject_op = "window.eject"
+eject_bind = [ { arg = "slot", int = 1 } ]
+exts = ".st"
+mount = "Mount DF1"
+
+[[media]]
+name = "HD0"
+state = "atarist.hd0.image"
+eject_op = "sectors.eject"
+eject_bind = [ { arg = "unit", int = 0 } ]
+exts = ".hd"
+mount = "Mount HD0"
+
+[[media]]
+name = "HD1"
+state = "atarist.hd1.image"
+eject_op = "sectors.eject"
+eject_bind = [ { arg = "unit", int = 1 } ]
+exts = ".hd"
+mount = "Mount HD1"
+
+[[filetype]]
+ext = ".hd"
+  [[filetype.action]]
+  label = "Mount HD0"
+  op = "sectors.mount"
+  bind = [ { arg = "path", file = true }, { arg = "unit", int = 0 } ]
+  [[filetype.action]]
+  label = "Mount HD1"
+  op = "sectors.mount"
+  bind = [ { arg = "path", file = true }, { arg = "unit", int = 1 } ]
+
+[[filetype]]
+ext = ".img"
+  [[filetype.action]]
+  label = "Mount HD0"
+  op = "sectors.mount"
+  bind = [ { arg = "path", file = true }, { arg = "unit", int = 0 } ]
+  [[filetype.action]]
+  label = "Mount HD1"
+  op = "sectors.mount"
+  bind = [ { arg = "path", file = true }, { arg = "unit", int = 1 } ]
+
+[[filetype]]
+ext = ".st"
+  [[filetype.action]]
+  label = "Mount DF0"
+  op = "window.mount"
+  bind = [ { arg = "path", file = true }, { arg = "slot", int = 0 } ]
+  [[filetype.action]]
+  label = "Mount DF0 and reset"
+  op = "atarist.mount_reset"
+  bind = [ { arg = "path", file = true } ]
+  closes_menu = true
+  [[filetype.action]]
+  label = "Mount DF1"
+  op = "window.mount"
+  bind = [ { arg = "path", file = true }, { arg = "slot", int = 1 } ]
+
+# The IKBD (HD6301) ROM, 4 KB: a plain ROM; the core copies it from the window into its block RAM when HOLD falls
+[[rom]]
+role = "IKBD ROM"
+names = ["ikbd.rom", "ikbd.bin", "hd6301v1st.img", "hd6301v1_st.img", "ikbd.img"]
+sizes = [4096]
+required = true
+put_op = "atarist.put_ikbd"
+
+# TOS: ".img" files of 192 or 256 KB, Auto = the first by name, stored at the window offset the gateware reads; the machine's RAM below it is cleared at a cold start. The version
+# comes from the image's header (the hook of atarist.cc: a TOS starts with a BRA.S)
+[romset]
+role = "TOS"
+ext = ".img"
+sizes = [196608, 262144]
+size_text = "192K or 256K"
+example = "etos192uk.img"
+max = 8
+choice_key = "TOS file (at reload)"
+auto_label = "Auto (first file)"
+want = 0
+version = true
+head_bytes = 4
+window_off = 0x400000
+mirror_size = 0
+mirror_stride = 0
+clear_below = 0x400000
+
+# DF0 and DF1: raw .st images in window slots a MiB apart; the size and the read-only flag go into the drive's registers before the mount is announced and at every hold
+# S17: ACSI target 0 and 1 (st_hdd, st_regs 180+8u MOUNT/SIZE, 1A0 mailbox); SIZE in bytes (FEATURES b7 is 0); the staging sector is
+# window byte 0x980000 (after the Viking RAM, st_hdd STAGE_W)
+[sector_media]
+prefix = "HD"
+nunits = 2
+mount_reg = 0x180
+mount_step = 8
+feat_reg = 0xC
+feat_sectors = 0x80
+mbox_status = 0x1A0
+mbox_lba = 0x1A4
+mbox_done = 0x1A8
+stage_off = 0x980000
+idle_sync_ms = 1000
+done_tag_mask = 0xF0
+
+[window_media]
+prefix = "DF"
+nslots = 2
+base = 0x700000
+stride = 0x100000
+max_image = 901120
+mount_reg = 0x100                      # floppy.mount (window_media takes numbers: only reg, reg_*, fb_base, fb_stride take names)
+mount_step = 0x10
+track_bytes = 5632
+ntracks = 160
+dlog_status = 0x1F0
+dlog_track = 0x1F1
+dlog_drive = 0x1F2
+dlog_pop = 0x1F3
+idle_flush_ms = 1000
+max_dirty_ms = 5000
+
+# the Amiga's record with the same registers (the pacing and the Y sign are st_mouse's, PLAN.md S7)
+[mouse]
+kind = "counters"
+reg_dx = "mouse.dx"
+reg_dy = "mouse.dy"
+reg_btn = "mouse.btn"
+clamp = 4000
+step = 127
+interval_ms = 2
+
+# the bug report's state block (reads without side effects only)
+[[report_reg]]
+name = "CTRL (b0 hold)"
+reg = "machine.ctrl"
+bytes = 1
+[[report_reg]]
+name = "MEM_CFG"
+reg = "machine.mem_cfg"
+bytes = 1
+[[report_reg]]
+name = "MACH_CFG"
+reg = "machine.mach_cfg"
+bytes = 1
+[[report_reg]]
+name = "MISC_CFG"
+reg = "machine.misc_cfg"
+bytes = 1
+[[report_reg]]
+name = "FLOPPY_CFG"
+reg = "machine.floppy_cfg"
+bytes = 1
+[[report_reg]]
+name = "KEY_CFG"
+reg = "machine.key_cfg"
+bytes = 1
+[[report_reg]]
+name = "MOUSE_CFG"
+reg = "machine.mouse_cfg"
+bytes = 1
+[[report_reg]]
+name = "JOY_CFG"
+reg = "machine.joy_cfg"
+bytes = 1
+[[report_reg]]
+name = "STATUS (b2 paused, b3 IKBD loaded)"
+reg = "machine.status"
+bytes = 1
+[[report_reg]]
+name = "FB_LATEST"
+reg = "video.fb_latest"
+bytes = 1
+[[report_reg]]
+name = "FRAME_SEQ"
+reg = "video.frame_seq"
+bytes = 1
+[[report_reg]]
+name = "FB_OVERRUNS"
+reg = "video.fb_overruns"
+bytes = 2
+[[report_reg]]
+name = "SHORT_LINES"
+reg = "video.short_lines"
+bytes = 2
+[[report_reg]]
+name = "IKBD_SUM"
+reg = "ikbd.ikbd_sum"
+bytes = 2
+[[report_reg]]
+name = "DLOG_STATUS"
+reg = "dlog.status"
+bytes = 1

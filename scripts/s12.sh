@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # S12 Feature board tests of the Atari ST core. Lives in the work repo; works on the TRX tree (~/TRX64U-MultiCore, branch atarist-core).
 # It reuses s11.sh for prep / patchtest / build / artifact / stick (same tree, same build_core.sh lane) and adds its own commit.
-#   bash ~/atarist-sim/scripts/s12.sh prep       s11.sh prep (copies rtl/*.v into the TRX tree, checks) + the S12 crop defaults must be in the TRX copy
-#   bash ~/atarist-sim/scripts/s12.sh app        copies coreapp/atarist.cc, atarist_regs.h, tests/test_atarist.cc into the TRX tree and runs CA_GROUP=atarist (1-2 min)
-#   bash ~/atarist-sim/scripts/s12.sh commit     one commit "S12: ..." in the TRX tree (idempotent; message in $MSG or the default)
-#   bash ~/atarist-sim/scripts/s12.sh patchtest  = s11.sh patchtest
-#   bash ~/atarist-sim/scripts/s12.sh build      = s11.sh build (preflight + build_core.sh atarist, ~35 min: run it in tmux)
-#   bash ~/atarist-sim/scripts/s12.sh artifact   the new .cor: name, size, sha256, the WNS of this build (negative = FATAL, goes to Opus)
-#   bash ~/atarist-sim/scripts/s12.sh stick      the copy list for the USB stick
-#   bash ~/atarist-sim/scripts/s12.sh regs       the crop defaults in the work repo and in the TRX tree, side by side
-#   bash ~/atarist-sim/scripts/s12.sh bench      step 1 (Opus): sim/s12/tb_ikpause.v (Freeze vs the IKBD -> ACIA link, MegaST's acia.v) in its
+#   bash ~/atarist-plan/scripts/s12.sh prep       s11.sh prep (copies rtl/*.v into the TRX tree, checks) + the S12 crop defaults must be in the TRX copy
+#   bash ~/atarist-plan/scripts/s12.sh app        copies coreapp/atarist.cc, atarist_regs.h, tests/test_atarist.cc into the TRX tree and runs CA_GROUP=atarist (1-2 min)
+#   bash ~/atarist-plan/scripts/s12.sh commit     one commit "S12: ..." in the TRX tree (idempotent; message in $MSG or the default)
+#   bash ~/atarist-plan/scripts/s12.sh patchtest  = s11.sh patchtest
+#   bash ~/atarist-plan/scripts/s12.sh build      = s11.sh build (preflight + build_core.sh atarist, ~35 min: run it in tmux)
+#   bash ~/atarist-plan/scripts/s12.sh artifact   the new .cor: name, size, sha256, the WNS of this build (negative = FATAL, goes to Opus)
+#   bash ~/atarist-plan/scripts/s12.sh stick      the copy list for the USB stick
+#   bash ~/atarist-plan/scripts/s12.sh regs       the crop defaults in the work repo and in the TRX tree, side by side
+#   bash ~/atarist-plan/scripts/s12.sh bench      step 1 (Opus): sim/s12/tb_ikpause.v (Freeze vs the IKBD -> ACIA link, MegaST's acia.v) in its
 #                                                 3 modes (0 must PASS, 1 and 2 must FAIL), tb_kdelay (keyboard v2) and its control, then the s5 / s7 / s8 / s3 benches (~10 min)
 # Idempotent. Never puts a ROM, .mem, image or frame into any repo.
 set -euo pipefail
-PLAN=${PLAN:-$HOME/atarist-sim}
+PLAN=${PLAN:-$HOME/atarist-plan}
 TRX=${TRX:-$HOME/TRX64U-MultiCore}
-BR=atarist-core
+BR=${BR:-atarist-core}
 D=cores/atarist
 fatal() { echo "FATAL: $*"; exit 1; }
 S11="$PLAN/scripts/s11.sh"
@@ -103,7 +103,7 @@ stage_commit() {
   git add tests/coreapp/golden
   git add coreapp/src/video.h coreapp/src/video.cc 2>/dev/null || true   # S14: the alt-picture front buffer (tools/s14_host.py)
   if git diff --cached --quiet; then echo "commit: nothing to commit ($(git log --oneline -1))"; return 0; fi
-  local msg="${MSG:-S14: Viking picture shown whole (alt descriptor h60 = 1024: the visible window follows)}"
+  local msg="${MSG:-S15: SHIFT LOCK filter (st_shlk) and Help on shift + pound}"
   git -c user.name="${GIT_AUTHOR_NAME:-$(git config user.name)}" commit --quiet \
     -m "$msg" \
     -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,0 +1,18 @@
+# The emulator profile of the Atari ST core (as cores/amiga1200/app/ue2emu.toml): the core as its application sees it in ue2emu. The tests run it with --core
+# (tests/ui, tests/coreapp/emu); step 12 of the matrix hands it to --core-dir (tools/ue2emu_core.py profile). Registers from cores/atarist/app/gateware.toml.
+#   ue2emu run --trx-io --c64 none --core cores/atarist/app/ue2emu.toml --firmware coreapp.elf ...
+name = "atarist"
+id = "ATST"                  # st_regs.v ident.id
+board = "multicore"          # the ICAP loader answers 0x7A: the multicore profile, "Return to host menu"
+
+[ro]
+0x00C = 0x1F                 # FEATURES (cores/atarist/rtl/st_regs.v:10): b0 floppy dirty log, b1 audio KPIs, b2 catch-up KPI, b3 IKBD loader status, b4 frame writer registers
+
+[regs]
+0x0A0 = 0x01                 # CTRL: b0 HOLD, the machine in reset after power-up
+
+[handover]
+core = "Atari ST/STe (MegaST, 68000)"   # the manifest's name
+id = "atarist"                          # core.toml id: start.cc decides by it before the name
+path = "/Usb0/cores/atarist.cor"        # the core folder is next to it (roms/atarist): give --usb-dir, or /SD/... with --sd
+video = "1080p"

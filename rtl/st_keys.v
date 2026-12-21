@@ -15,7 +15,7 @@
 //   mode U: the ST shift is held back (the C64 shifted symbol is an unshifted or keypad key on the ST: ' ( ) [ ] # F2 F4 F6 F8 ...)
 //   mode F: the ST shift is forced on (@ ^ pound-sign ...: the ST makes them with shift, the C64 has them unshifted)
 // Keypad keys (* + ( ) ) are used where the ST has them, they do not depend on the layout. Layout dependent: " # @ pound ^ \ .
-// The C64 has no Help, Undo, Delete, Insert, F9, F10: RUN/STOP = Undo, C= + RUN/STOP = Help, C= + F1 = F9, C= + F3 = F10,
+// The C64 has no Help, Undo, Delete, Insert, F9, F10: RUN/STOP = Undo, shift + pound = Help (S15; was C= + RUN/STOP), C= + F1 = F9, C= + F3 = F10,
 // shift + DEL = Insert, RESTORE = Delete (so CTRL + C= + RESTORE is the ST's Ctrl + Alt + Del warm reset, done by TOS),
 // left-arrow = Esc, CTRL = Control, C= = Alternate (held back while a C= layer key is used), HOME = ClrHome (shift + HOME: ClrHome as well, without the
 // ST shift). Placeholders (S12, 24 Nov): shift + 0 and shift + RESTORE make a plain 'x' (the C64 keycaps have no symbol there).
@@ -88,8 +88,8 @@ module st_keys (
                        if (s) begin p = K_X; m = U; end else begin p = lay ? K_APO : K_2; m = F; end   // @ (UK shift + ', US shift + 2)
                    end
             6'd47: p = K_COMMA;                                                       // , / <
-            6'd48: begin                                                              // pound / S12: shift + pound = placeholder x
-                       if (s) begin p = K_X; m = U; end
+            6'd48: begin                                                              // pound / S15: shift + pound = Help (user, 5 Dec; was a placeholder x)
+                       if (s) begin p = K_HELP; m = U; end
                        else if (lay) begin p = K_3; m = F; end else begin p = K_BSL; m = U; end   // pound (UK shift + 3; US: backslash)
                    end
             6'd49: begin p = s ? K_X : K_KPMUL; m = s ? U : N; end                    // * / S12: shift + * = placeholder x
@@ -118,7 +118,7 @@ module st_keys (
     wire sh      = keys[15] | keys[52];
     wire [63:0] sn = (ks_use & ks_lat) | (~ks_use & {64{sh}});   // the shift each key is read with
     wire cbm     = keys[61];
-    wire lay_act = cbm & (keys[63] | keys[4] | keys[5]);     // C= + RUN/STOP, F1, F3
+    wire lay_act = cbm & (keys[4] | keys[5]);                // C= + F1, F3 (S15: Help moved to shift + pound; C= + RUN/STOP = Alternate + Undo)
     reg  [119:0] stv;
     reg          sup, frc;
     reg  [8:0]   e;
@@ -127,7 +127,6 @@ module st_keys (
         stv = 120'd0; sup = 1'b0; frc = 1'b0;
         for (n = 0; n < 64; n = n + 1) begin
             e = ent(n[5:0], sn[n], layout);
-            if (lay_act && n == 63) e = {N, K_HELP};
             if (lay_act && n == 4)  e = {N, K_F9};
             if (lay_act && n == 5)  e = {N, K_F10};
             if (keys[n] && e[6:0] != NONE) begin
@@ -212,4 +211,25 @@ module st_kdelay #(
         o[LSH] = vm[0]; o[RSH] = vm[1]; o[ALT] = vm[2];
     end
     assign m_out = ~o;
+endmodule
+
+// S15 (Opus, 5 Dec 2026): the left SHIFT filter (SHIFT LOCK). The host app's hotkey poll (host-app menukeys.cc menukeys_sample, and Gideon's
+// keyboard_c64.cc scan) writes BLING_RX_FLAGS = 1 ... 0 around each matrix read; host/bling_keyboard.v masks a LOCKED shift lock for that time
+// (keys = down | (lock & !lock_off) << 15), so c64_keys[15] blips to 'up' at every poll. A matrix-reading core never sees it; this core turns
+// matrix changes into IKBD events: each blip was a SHIFT break / make pair (keys typed in a blip came out unshifted, a held key's repeat flipped
+// case). Here left SHIFT (index 15, col 1 row 7; the C64's SHIFT LOCK is wired to it) is reported up only after it has read up for T clocks
+// (20 ms, the X16 core's board-confirmed value, 29 Nov 2026); a real release comes 20 ms late. Every other key, right SHIFT included, passes.
+module st_shlk #(
+    parameter integer T = 689655                      // 20 ms at the 34.483 MHz base clock
+) (
+    input  wire        clk,
+    input  wire [63:0] k_in,
+    output wire [63:0] k_out
+);
+    reg [19:0] c = 20'd0;
+    always @(posedge clk) begin
+        if (k_in[15]) c <= T[19:0];
+        else if (c != 20'd0) c <= c - 20'd1;
+    end
+    assign k_out = {k_in[63:16], k_in[15] | (c != 20'd0), k_in[14:0]};
 endmodule

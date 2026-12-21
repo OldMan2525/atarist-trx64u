@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# S6 frame writer check. Lives in the work repo; build output goes to ~/atarist-sim/s6_out (ignored by git).
-#   bash ~/atarist-sim/scripts/s6.sh bench     iverilog (pure RTL, no ROM, no TRX tree, no ST sim): rtl/st_pixw.v + rtl/st_font5x7.v against
+# S6 frame writer check. Lives in the work repo; build output goes to ~/atarist-plan/s6_out (ignored by git).
+#   bash ~/atarist-plan/scripts/s6.sh bench     iverilog (pure RTL, no ROM, no TRX tree, no ST sim): rtl/st_pixw.v + rtl/st_font5x7.v against
 #                                               sim/s6/tb_st_pixw.v, 11 runs in parallel (about 5-8 min with 4+ cores, each run 1-3 min):
 #                                                 colour, mono                        : synthetic raster, random e_rdy (50 %), randomly gated clock
 #                                                 colour short, mono short            : lines that end inside the window (padded), both blanking styles
@@ -10,12 +10,12 @@
 #                                                                                        line doubling, window and ce rate change at a frame start, the ring goes on)
 #                                                 colour starve, mono starve          : e_rdy dead for 80 us of every 533 us in frames 1-2
 #                                                 control                             : reference shifted by one column, must FAIL
-#   bash ~/atarist-sim/scripts/s6.sh lint      the same sources through verilator --lint-only (OVERLAY 0 and 1), if verilator is there
+#   bash ~/atarist-plan/scripts/s6.sh lint      the same sources through verilator --lint-only (OVERLAY 0 and 1), if verilator is there
 # Each run compares the whole 640 x 400 buffer of every frame with a reference computed from the raster formula (5 frames = the ring of four
 # buffers wraps once) and counts the 32,000 words a frame must write. Passes when every run prints PASS and the control prints FAIL.
 set -euo pipefail
 
-PLAN=~/atarist-sim
+PLAN=~/atarist-plan
 OUT=$PLAN/s6_out
 SIM=$PLAN/sim/s6/tb_st_pixw.v
 RTL="$PLAN/rtl/st_pixw.v $PLAN/rtl/st_font5x7.v"

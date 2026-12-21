@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# S5 clock check. Lives in the work repo; build output goes to ~/atarist-sim/s5_out (ignored by git).
-#   bash ~/atarist-sim/scripts/s5.sh bench     iverilog (pure RTL, no ROMs, no TRX tree): st_ce + BUFGCE model and st_ikbd_ce measured over
+# S5 clock check. Lives in the work repo; build output goes to ~/atarist-plan/s5_out (ignored by git).
+#   bash ~/atarist-plan/scripts/s5.sh bench     iverilog (pure RTL, no ROMs, no TRX tree): st_ce + BUFGCE model and st_ikbd_ce measured over
 #                                               a 20 ms window on the bench's own time axis, in all 4 vmodes, for two candidate base clocks
 #                                               (34.000 MHz own MMCM, 34.483 MHz = 1000/29 from mmcm_ddr CLKOUT3), without and with stall
 #                                               bursts (~2 % of the time held), plus a negative control (FTWs 200 ppm off must FAIL).
@@ -9,7 +9,7 @@
 # ce pulses = clk2 rising edges, no lost ticks) and the control prints FAIL.
 set -euo pipefail
 
-PLAN=~/atarist-sim
+PLAN=~/atarist-plan
 OUT=$PLAN/s5_out
 SRC="$PLAN/sim/s5/tb_clk.v $PLAN/rtl/st_ce.v $PLAN/rtl/st_ikbd_ce.v"
 

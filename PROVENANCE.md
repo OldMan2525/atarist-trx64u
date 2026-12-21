@@ -45,13 +45,16 @@ files compared were those of 07729bd583780d64f209d94b502e1a6ef45e1f17) by Alex D
 | coreapp/atarist.cc, coreapp/atarist_regs.h | shape of coreapp/cores/amiga.cc | written for this project |
 | tools/mk_host.py, tools/mk_layer2.py | derive the core's host files / layer-2 module out of the Amiga 1200's copy in the TRX tree | the TRX files themselves are not in this repository |
 | tools/check_no_roms.sh | tools/check_no_roms.sh | copied, header and credit kept unchanged |
+| upstream/app/lib/hk_defaults.h | cores/amiga/app/lib/hk_defaults.h (v0.3.5) | copied unchanged: every 0.3.x core app carries its own copy |
+| upstream/app/ (sdk.toml, desc.toml, gateware.toml), upstream/mono/core.toml | the shape of cores/amiga1200/app and mono/core.toml | the ST's own SDK app and large-core descriptor, written for this project |
+| coreapp/usb/usb_midi.cc (also upstream/app/lib/usb_midi.cc) | patterned on coreapp/src/usb_xinput.cc and the bulk-IN pipe of host-app usb_ax88772.cc | a USB-MIDI 1.0 class driver written for this project |
 
 The host (layer 1), the shell and the build scripts of TRX64U-MultiCore are used as the build environment; none of its files is stored here
 except those named above. All of the above: Alex Damhuis, GPL-3.0-or-later.
 
 ## 4. Written for this project
 
-rtl/st_ce.v, st_core.v, st_eport.v, st_fdwp.v, st_font5x7.v, st_ikbd_ce.v, st_vfb.v, ikbd_rom_ld.v, the rest of rtl/, scripts/, sim/, tests/, docs/:
+rtl/st_ce.v, st_core.v, st_eport.v, st_fdwp.v, st_font5x7.v, st_ikbd_ce.v, st_vfb.v, st_midi.v, st_hdd.v, st_bmux.v, ikbd_rom_ld.v, the rest of rtl/, scripts/, sim/, tests/, docs/:
 OldMan2525, with Claude (Anthropic) as coding assistant; GPL v3 (LICENSE). Each file says "written for this project" where it matters.
 
 ## 5. Checks

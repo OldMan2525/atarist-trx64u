@@ -137,7 +137,7 @@ module tb_keys;
         chk1(24, "7", 16'h27);  chk1(25, "y", "Y");  chk1(26, "g", "G");  chk1(27, "8", "(");  chk1(28, "b", "B");  chk1(29, "h", "H");  chk1(30, "u", "U");  chk1(31, "v", "V");
         chk1(32, "9", ")");  chk1(33, "i", "I");  chk1(34, "j", "J");  chk1(35, "0", DC);  chk1(36, "m", "M");  chk1(37, "k", "K");  chk1(38, "o", "O");  chk1(39, "n", "N");
         chk1(40, "+", "+");  chk1(41, "p", "P");  chk1(42, "l", "L");  chk1(43, "-", DC);  chk1(44, ".", ">");  chk1(45, ":", "[");  chk1(46, "@", "x");  chk1(47, ",", "<");
-        chk(48, 16'h5C, POUND, "x", "x");   chk1(49, "*", "x");  chk1(50, ";", "]");  chk1(51, HOME, "x");  chk1(53, "=", "x");  chk1(54, "^", "x");  chk1(55, "/", "?");
+        chk(48, 16'h5C, POUND, HELP, HELP);   chk1(49, "*", "x");  chk1(50, ";", "]");  chk1(51, HOME, "x");  chk1(53, "=", "x");  chk1(54, "^", "x");  chk1(55, "/", "?");
         chk1(56, "1", "!");  chk1(57, ESC, ESC);  chk1(59, "2", 16'h22);  chk1(60, " ", " ");  chk1(62, "q", "Q");  chk1(63, UNDO, UNDO);
         $display("S7 keys: every printed symbol, both layouts, plain / LSHIFT / RSHIFT: %0d checks, %0d errors so far", checks, errs);
 
@@ -148,7 +148,7 @@ module tb_keys;
             keys = 64'd0; keys[52] = 1; #1;  checks = checks + 1; if (dn != (120'd1 << 31)) begin errs = errs + 1; $display("FAIL rshift alone %h", dn); end
             keys = 64'd0; keys[58] = 1; #1;  checks = checks + 1; if (dn != (120'd1 << 4))  begin errs = errs + 1; $display("FAIL ctrl alone %h", dn); end
             keys = 64'd0; keys[61] = 1; #1;  checks = checks + 1; if (dn != (120'd1 << 22)) begin errs = errs + 1; $display("FAIL C= alone (Alternate) %h", dn); end
-            keys = 64'd0; keys[61] = 1; keys[63] = 1; #1;  checks = checks + 1; if (dn != (120'd1 << 88)) begin errs = errs + 1; $display("FAIL C= + RUN/STOP = Help only %h", dn); end
+            keys = 64'd0; keys[61] = 1; keys[63] = 1; #1;  checks = checks + 1; if (dn != ((120'd1 << 22) | (120'd1 << 96))) begin errs = errs + 1; $display("FAIL C= + RUN/STOP = Alternate + Undo (S15: Help is shift + pound) %h", dn); end
             keys = 64'd0; keys[61] = 1; keys[4] = 1;  #1;  checks = checks + 1; if (dn != (120'd1 << 72)) begin errs = errs + 1; $display("FAIL C= + F1 = F9 only %h", dn); end
             keys = 64'd0; keys[61] = 1; keys[5] = 1;  #1;  checks = checks + 1; if (dn != (120'd1 << 80)) begin errs = errs + 1; $display("FAIL C= + F3 = F10 only %h", dn); end
             keys = 64'd0; restore = 1; #1; checks = checks + 1; if (dn != (120'd1 << 90)) begin errs = errs + 1; $display("FAIL RESTORE = Delete %h", dn); end

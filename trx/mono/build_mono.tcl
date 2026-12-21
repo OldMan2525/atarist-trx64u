@@ -53,7 +53,7 @@ foreach f {wf1772ip_pkg wf1772ip_am_detector wf1772ip_control wf1772ip_crc_logic
 # the ST's own RTL (S3-S9)
 set st_own [list $st/rtl/st_core.v $st/rtl/st_regs.v $st/rtl/st_eport.v $st/rtl/st_mem.v $st/rtl/st_ce.v $st/rtl/st_ikbd_ce.v \
   $st/rtl/ikbd_rom_ld.v $st/rtl/st_pixw.v $st/rtl/st_font5x7.v $st/rtl/st_fdd.v $st/rtl/st_afifo_rr.v $st/rtl/st_keys.v $st/rtl/st_joy.v \
-  $st/rtl/st_mouse.v $st/rtl/st_audio.v $st/rtl/st_fdwp.v $st/rtl/st_vfb.v]
+  $st/rtl/st_mouse.v $st/rtl/st_audio.v $st/rtl/st_fdwp.v $st/rtl/st_vfb.v $st/rtl/st_midi.v $st/rtl/st_hdd.v $st/rtl/st_bmux.v]
 puts "=== S9: [llength $st_v] MegaST Verilog files, [llength $st_vhdl] VHDL, [llength $st_own] own RTL files"
 
 # Gideon's VHDL (the host's)
@@ -96,9 +96,11 @@ read_verilog -sv [list {*}[glob $hd/hdmi_enc/*.sv] $hd/hdmi_enc/hdmi.v $core/hdm
   $core/hdmi/source_product_description_info_frame.sv]
 read_verilog [list $hd/top.v $hd/vic_scaler.v $hd/pal_ram.v $hd/hdmi_out.v $hd/hdmi_timing.v $hd/mode_req.v $hd/cdce_mode.v $hd/tmds_rep.v $hd/mode_ctl.v $hd/c64u_keyboard.v $hd/bling_keyboard.v $hd/jtag_dbg.v $hd/ddr2_port.v $hd/ddr2_ctrl.v $hd/ddr2_lean.v $hd/cal_seq.v $hd/i2s_out.v $hd/trx_gain.v $hd/trx_tone.v $hd/portlock_clk.v $hd/esp_ctl.v $hd/ui_buttons.v \
   $hd/con_ring.v $hd/pktport_host.v $hd/app_i2c.v $hd/overlay.v $hd/usb_phy.v $common/iec_bus.v \
-  $hd/cart_fill.v $common/trx_io.v $common/trx_sys.v $common/dma_win.v $hd/pix_layer.v $hd/c64_text.v $common/trx_engine.v \
+  $hd/cart_fill.v $common/trx_io.v $common/trx_sys.v $common/dma_win.v $hd/pix_layer.v $hd/av_rgb.v $hd/c64_text.v $common/trx_engine.v \
   $common/drv_dbg.v $hd/app_input.v $hd/rv_dbg.v $hd/bling_io.v $hd/case_leds.v $hd/reu_ddr_map.v $hd/dfx_decouple.v]
 read_vhdl -library work $gvhdl
+# S18 (0.3.x, as cores/amiga1200/mono/build_mono.tcl v0.3.5, T259 P6): the A/V port's foundation block (av_rgb.v instantiates it)
+read_verilog [list $common/av_port.v]
 
 # layer 2: cores/atarist/rtl/layer2_atarist.v becomes the module "layer2" that top.v instantiates (top.v passes no parameters)
 set fh [open $st/rtl/layer2_atarist.v]; set txt [read $fh]; close $fh
@@ -114,6 +116,7 @@ read_xdc $hd/ddr2_pins.xdc
 read_xdc $hd/pins.xdc
 read_xdc $hd/gtp_pins.xdc
 read_xdc $hd/usb_pins.xdc
+read_xdc ../cores/amiga1200/mono/avid_pins.xdc   ;# S18 (0.3.x, T259 P6): the A/V port's balls, as the A1200
 if {[info exists ::env(TRX_NOXDC)] && $::env(TRX_NOXDC) ne ""} { puts "=== S9 EXPERIMENT: st_timing.xdc not read" } else { read_xdc ../cores/atarist/mono/st_timing.xdc }
 if {[info exists ::env(TRX_PRE)] && $::env(TRX_PRE) ne ""} { puts "=== S9 EXPERIMENT: $::env(TRX_PRE)"; eval $::env(TRX_PRE) }
 set st_xtra {}

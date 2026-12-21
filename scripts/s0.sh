@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # S0 baseline sim for the Atari ST (MegaST) port. Lives outside every repo.
-#   bash ~/atarist-sim/scripts/s0.sh setup    OSS CAD Suite, EmuTOS 192k (pinned), build MegaST's sim
-#   bash ~/atarist-sim/scripts/s0.sh run [n]  n-frame sim (default 300) -> ~/atarist-sim/s0_out (long: run in tmux)
-#   bash ~/atarist-sim/scripts/s0.sh repeat   60-frame second run, hashes compared with the first run
-#   bash ~/atarist-sim/scripts/s0.sh sheet    contact sheet of the written frames (every 10th) to find the desktop
+#   bash ~/atarist-plan/scripts/s0.sh setup    OSS CAD Suite, EmuTOS 192k (pinned), build MegaST's sim
+#   bash ~/atarist-plan/scripts/s0.sh run [n]  n-frame sim (default 300) -> ~/atarist-plan/s0_out (long: run in tmux)
+#   bash ~/atarist-plan/scripts/s0.sh repeat   60-frame second run, hashes compared with the first run
+#   bash ~/atarist-plan/scripts/s0.sh sheet    contact sheet of the written frames (every 10th) to find the desktop
 # Idempotent: every stage skips what is already done.
 set -euo pipefail
 
-PLAN=~/atarist-sim
+PLAN=~/atarist-plan
 TOOLS=~/tools
 ROMS=~/atarist-roms          # ROM images: never inside a repo
 SIM=~/MegaST/CORE/sim

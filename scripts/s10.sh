@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # S10 App registration for the Atari ST core. Lives in the work repo; works on the TRX tree (~/TRX64U-MultiCore, branch atarist-core).
-#   bash ~/atarist-sim/scripts/s10.sh clonetest   the registration on a fresh shallow clone of the public TRX tree (+ the S9 gateware files of the
+#   bash ~/atarist-plan/scripts/s10.sh clonetest   the registration on a fresh shallow clone of the public TRX tree (+ the S9 gateware files of the
 #                                                  TRX tree), twice (the second run must change nothing), check_core_id, CA_GROUP=atarist (about 1-2 min)
-#   bash ~/atarist-sim/scripts/s10.sh register    the same registration in ~/TRX64U-MultiCore (clean tree required), then check_core_id
-#   bash ~/atarist-sim/scripts/s10.sh test        CA_GROUP=atarist tests/coreapp/run.sh in the TRX tree
-#   bash ~/atarist-sim/scripts/s10.sh golden      UPDATE_GOLDEN=1 for the groups that write goldens (menu_atarist.txt, ids.txt, keywalk.txt): read the diff
-#   bash ~/atarist-sim/scripts/s10.sh full        the whole tests/coreapp/run.sh once, without UPDATE_GOLDEN (35-40 min: run it in tmux)
-#   bash ~/atarist-sim/scripts/s10.sh commit      one commit "S10: ..." in the TRX tree (after test and full are green)
+#   bash ~/atarist-plan/scripts/s10.sh register    the same registration in ~/TRX64U-MultiCore (clean tree required), then check_core_id
+#   bash ~/atarist-plan/scripts/s10.sh test        CA_GROUP=atarist tests/coreapp/run.sh in the TRX tree
+#   bash ~/atarist-plan/scripts/s10.sh golden      UPDATE_GOLDEN=1 for the groups that write goldens (menu_atarist.txt, ids.txt, keywalk.txt): read the diff
+#   bash ~/atarist-plan/scripts/s10.sh full        the whole tests/coreapp/run.sh once, without UPDATE_GOLDEN (35-40 min: run it in tmux)
+#   bash ~/atarist-plan/scripts/s10.sh commit      one commit "S10: ..." in the TRX tree (after test and full are green)
 # Idempotent: register / clonetest can be run again; every edit of scripts/s10_register.py is matched exactly once and skipped when it is already there.
 set -euo pipefail
-PLAN=${PLAN:-$HOME/atarist-sim}
+PLAN=${PLAN:-$HOME/atarist-plan}
 TRX=${TRX:-$HOME/TRX64U-MultiCore}
 BR=atarist-core
 CLONE=${CLONE:-$HOME/s10_clone}

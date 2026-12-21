@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # S14 (Opus): the Viking / SM194 card, 1280 x 1024 mono. Stages:
-#   bash ~/atarist-sim/scripts/s14.sh info     the lines of MegaST's atarist_m65.sv the S14 patch needs (viking_en, the card's memory path), as patched for the build
-#   bash ~/atarist-sim/scripts/s14.sh bench    sim/s14/tb_vfb.v (st_vfb: fix PASS, control FAIL), the S3 st_mem bench (Viking RAM region), s12.sh bench
-#   bash ~/atarist-sim/scripts/s14.sh mkpatch  writes s14_out/megast-s14.patch from the build copy (st_src): viking_en with BRAM_MEM = 2, the card's own
+#   bash ~/atarist-plan/scripts/s14.sh info     the lines of MegaST's atarist_m65.sv the S14 patch needs (viking_en, the card's memory path), as patched for the build
+#   bash ~/atarist-plan/scripts/s14.sh bench    sim/s14/tb_vfb.v (st_vfb: fix PASS, control FAIL), the S3 st_mem bench (Viking RAM region), s12.sh bench
+#   bash ~/atarist-plan/scripts/s14.sh mkpatch  writes s14_out/megast-s14.patch from the build copy (st_src): viking_en with BRAM_MEM = 2, the card's own
 #                                                picture reads kept off the RAM port; prints it (paste it back: it goes to patches/ in the work repo)
-#   bash ~/atarist-sim/scripts/s14.sh host     tools/s14_host.py on the TRX tree: Video::select_picture shows a frame-buffer alternative from its own buffer
+#   bash ~/atarist-plan/scripts/s14.sh host     tools/s14_host.py on the TRX tree: Video::select_picture shows a frame-buffer alternative from its own buffer
 # Prep, app, golden, commit, build and artifact are s12.sh's stages.
 set -euo pipefail
-PLAN=~/atarist-sim
+PLAN=~/atarist-plan
 TRX=~/TRX64U-MultiCore
 fatal() { echo "FATAL: $*"; exit 1; }
 

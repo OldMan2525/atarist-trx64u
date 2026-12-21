@@ -23,8 +23,8 @@
 module st_core #(
     parameter [31:0] ST_FTW   = 32'd3996109113,   // st_ce:  2^32 * 32.083333 / 34.483 (base = 1000 / 29 MHz)
     parameter [31:0] IK_FTW   = 32'd499513639,    // st_ikbd_ce: 2^32 * (32.083333 / 8) / 34.483
-    parameter integer OVERLAY = 1,               // frame writer debug overlay (S13 sets 0)
-    parameter integer BRINGUP_GREY = 1            // S11-BRINGUP: palette 0 dark grey in st_pixw (S13 removes)
+    parameter integer OVERLAY = 0,               // frame writer debug overlay (S16: off for release)
+    parameter integer BRINGUP_GREY = 0            // S11-BRINGUP: palette 0 dark grey in st_pixw (S16: off for release)
 ) (
     input  wire         sys_clk,
     input  wire         sys_rst,
@@ -109,6 +109,15 @@ module st_core #(
     wire [1:0] r_mount, r_present, r_ro;
     wire [31:0] r_sz0, r_sz1;
     wire [7:0] r_mdx, r_mdy; wire [2:0] r_mbtn; wire r_mtgl;
+    // S16: USB MIDI -> the ST's MIDI IN (st_midi on cpu_clk, the serial line synchronised into the ST clock)
+    wire midi_we; wire [7:0] midi_d; wire [6:0] midi_free; wire midi_line;
+    wire r_v60;
+    wire [63:0] r_rtc; wire r_rtc_tgl;             // S19: the clock time (quasi static) and its load toggle (cpu_clk)
+    (* ASYNC_REG = "TRUE" *) reg [1:0] rtc_tgl_s = 2'b00;
+    always @(posedge clk) rtc_tgl_s <= {rtc_tgl_s[0], r_rtc_tgl};                                    // S18: VMODE b0 (cpu_clk), the idle raster's standard
+    st_midi #(.CLK_HZ(100000000)) u_midi (.clk(cpu_clk), .rst(cpu_rst), .we(midi_we), .d(midi_d), .free(midi_free), .txd(midi_line));
+    (* ASYNC_REG = "TRUE" *) reg [1:0] midi_rx_s = 2'b11;
+    always @(posedge clk) midi_rx_s <= {midi_rx_s[0], midi_line};
     wire [9:0] r_x0c, r_x0m; wire [8:0] r_y0c, r_y0m;
     wire [31:0] r_fbb, r_fbs;
     wire [3:0] r_statsel;
@@ -170,6 +179,17 @@ module st_core #(
     wire        fd_sd_ack, fd_sd_buff_wr;
     wire [7:0]  fd_sd_buff_addr;
     wire [15:0] fd_sd_buff_dout, fd_sd_buff_din;
+    // S17: the ACSI hard disks (st_hdd). atarist_m65 shares img_size and the sector buffer signals between fdc1772 and acsi_ctrl: muxed here
+    wire [1:0]  hd_mounted, hd_rd, hd_wr, hd_ack, hd_mtgl, hd_pres;
+    wire [31:0] hd_lba, hd_isize, hd_sz0, hd_sz1, hd_rlba;
+    wire [15:0] hd_bdin, hd_bdout;
+    wire [7:0]  hd_baddr;
+    wire        hd_bwr, hd_ssel, hd_rtgl, hd_rwr, hd_runit, hd_dtgl, hd_busy;
+    wire        hd_any = |hd_ack;
+    wire [31:0] m_img_size  = hd_ssel ? hd_isize : img_size;
+    wire [7:0]  m_buff_addr = hd_any ? hd_baddr : fd_sd_buff_addr;
+    wire [15:0] m_buff_dout = hd_any ? hd_bdout : fd_sd_buff_dout;
+    wire        m_buff_wr   = hd_any ? hd_bwr   : fd_sd_buff_wr;
     // IKBD ROM load port
     wire        ik_ld_we; wire [11:0] ik_ld_a; wire [7:0] ik_ld_d;
     // inputs
@@ -201,16 +221,16 @@ module st_core #(
         .cfg_psg_stereo(mach_b[4]), .cfg_narrow_brd(mach_b[5]), .cfg_mde60(mach_b[6]), .cfg_fdc_wp(cfg_fdc_wp),
         .cfg_viking(misc_b[3]), .cfg_ste_pads(misc_b[2]), .cfg_cubase(1'b0), .cfg_crop(mach_b[7]),
         .cfg_real_floppy(1'b0), .cfg_fdc_retry(1'b0),
-        .rtc({1'b0, 8'h40, 8'h01, 8'h26, 8'h09, 8'h28, 8'h14, 8'h35, 8'h07}),
+        .rtc({rtc_tgl_s[1], r_rtc}),                 // S19: the board's time from the app (st_regs 1B0-1B8)
         .dio_download(1'b0), .dio_addr(23'd0), .dio_data(16'd0), .dio_strobe(1'b0), .dio_strobe_ack(),
         .tos192k_in(misc_b[0]), .cart_loaded(misc_b[1]),
-        .img_mounted(img_mounted), .img_readonly(1'b0), .img_size(img_size), .sd_lba(fd_sd_lba), .sd_rd(fd_sd_rd), .sd_wr(fd_sd_wr),
-        .sd_ack(fd_sd_ack), .sd_buff_addr(fd_sd_buff_addr), .sd_buff_dout(fd_sd_buff_dout), .sd_buff_din(fd_sd_buff_din),
-        .sd_buff_wr(fd_sd_buff_wr),
-        .hd_img_mounted(2'b00), .hd_sd_lba(), .hd_sd_rd(), .hd_sd_wr(), .hd_sd_ack(2'b00), .hd_sd_buff_din(),
+        .img_mounted(img_mounted), .img_readonly(1'b0), .img_size(m_img_size), .sd_lba(fd_sd_lba), .sd_rd(fd_sd_rd), .sd_wr(fd_sd_wr),
+        .sd_ack(fd_sd_ack), .sd_buff_addr(m_buff_addr), .sd_buff_dout(m_buff_dout), .sd_buff_din(fd_sd_buff_din),
+        .sd_buff_wr(m_buff_wr),
+        .hd_img_mounted(hd_mounted), .hd_sd_lba(hd_lba), .hd_sd_rd(hd_rd), .hd_sd_wr(hd_wr), .hd_sd_ack(hd_ack), .hd_sd_buff_din(hd_bdin),
         .kbd_matrix(kbd_matrix), .joy_mouse(joy_mouse), .joy_stick(joy_stick), .ste_pad0(ste_pad0), .ste_pad1(ste_pad1),
         .ps2_mouse(ps2_mouse),
-        .uart_rxd(1'b1), .uart_txd(), .uart_cts(1'b1), .uart_rts(), .uart_dtr(), .midi_rxd(1'b1), .midi_txd(),
+        .uart_rxd(1'b1), .uart_txd(), .uart_cts(1'b1), .uart_rts(), .uart_dtr(), .midi_rxd(midi_rx_s[1]), .midi_txd(),
         .par_din(8'hFF), .par_dout(), .par_dout_en(), .par_strobe(), .par_busy(1'b1),
         .video_r(video_r), .video_g(video_g), .video_b(video_b), .video_hs(video_hs), .video_vs(video_vs),
         .video_hblank(video_hblank), .video_vblank(video_vblank), .video_ce(video_ce), .video_31khz(video_31khz),
@@ -270,6 +290,20 @@ module st_core #(
     wire        dlog_empty, dlog_ovf; wire [9:0] dlog_head;
     wire        b_valid, b_we, b_ready; wire [26:0] b_addr; wire [127:0] b_data, b_rdata;
     wire        fdd_busy, fdd_quiet;
+    wire        fa_valid, fa_we, fa_ready, hb_valid, hb_we, hb_ready; wire [26:0] fa_addr, hb_addr; wire [127:0] fa_data, hb_data;
+    // S17: st_fdd (A) and st_hdd (B) share st_eport's b_* port
+    st_bmux u_bmux (.clk(ui_clk), .rst(ui_rst),
+        .a_valid(fa_valid), .a_we(fa_we), .a_addr(fa_addr), .a_data(fa_data), .a_ready(fa_ready),
+        .b_valid(hb_valid), .b_we(hb_we), .b_addr(hb_addr), .b_data(hb_data), .b_ready(hb_ready),
+        .o_valid(b_valid), .o_we(b_we), .o_addr(b_addr), .o_data(b_data), .o_ready(b_ready));
+    st_hdd u_hdd (
+        .clk(clk), .rst(rst_b), .m_edge(ce), .flush(init_r),
+        .img_mounted(hd_mounted), .img_size(hd_isize), .size_sel(hd_ssel), .sd_rd(hd_rd), .sd_wr(hd_wr), .sd_lba(hd_lba),
+        .sd_ack(hd_ack), .sd_buff_addr(hd_baddr), .sd_buff_dout(hd_bdout), .sd_buff_wr(hd_bwr), .sd_buff_din(hd_bdin),
+        .mount_tgl(hd_mtgl), .present(hd_pres), .size0(hd_sz0), .size1(hd_sz1),
+        .req_tgl(hd_rtgl), .req_wr(hd_rwr), .req_unit(hd_runit), .req_lba(hd_rlba), .done_tgl(hd_dtgl),
+        .ui_clk(ui_clk), .ui_rst(ui_rst), .b_valid(hb_valid), .b_we(hb_we), .b_addr(hb_addr), .b_data(hb_data), .b_ready(hb_ready),
+        .b_rdata(b_rdata), .busy(hd_busy));
     wire [15:0] fdd_rd, fdd_wr, fdd_drop; wire [3:0] fdd_geo; wire [31:0] fdd_size;
     st_fdd u_fdd (
         .clk(clk), .rst(rst_b), .m_edge(ce), .flush(init_r),
@@ -279,14 +313,14 @@ module st_core #(
         .mount_tgl(r_mount), .present(r_present), .ro(r_ro), .size_ovr0(r_sz0), .size_ovr1(r_sz1),
         .rclk(cpu_clk), .dlog_rd(r_dpop), .dlog_empty(dlog_empty), .dlog_head(dlog_head), .dlog_ovf(dlog_ovf),
         .dlog_ovf_clr_tgl(r_dovfclr),
-        .ui_clk(ui_clk), .ui_rst(ui_rst), .b_valid(b_valid), .b_we(b_we), .b_addr(b_addr), .b_data(b_data), .b_ready(b_ready),
+        .ui_clk(ui_clk), .ui_rst(ui_rst), .b_valid(fa_valid), .b_we(fa_we), .b_addr(fa_addr), .b_data(fa_data), .b_ready(fa_ready),
         .b_rdata(b_rdata),
         .busy(fdd_busy), .quiet(fdd_quiet), .st_rd(fdd_rd), .st_wr(fdd_wr), .st_drop(fdd_drop), .st_geo(fdd_geo), .st_size(fdd_size));
     // floppy activity for the case LED: st_fdd serving sectors (clk, two flops into sys_clk). S12 (Opus): not `floppy_led` (a drive
     // selected): TOS selects the drives in every VBL to read write protect, and the host stretches each blip to 50 ms (case_leds.v),
     // so the LED flashed all the time with no disk activity.
     (* ASYNC_REG = "TRUE" *) reg [1:0] dl_s = 2'b00;
-    always @(posedge sys_clk) dl_s <= {dl_s[0], fdd_busy};
+    always @(posedge sys_clk) dl_s <= {dl_s[0], fdd_busy | hd_busy};   // S17: and the hard disks
     assign drv_led = dl_s[1];
 
     // ------------------------------------------------------------------------------------------------ picture: frame writer and the e_ port
@@ -353,9 +387,10 @@ module st_core #(
 
     // ------------------------------------------------------------------------------------------------ keys, joysticks, mouse
     wire [119:0] kbd_matrix_raw;
-    wire [63:0] kl_use, kl_lat;
-    st_klatch u_klatch (.clk(clk), .keys(keys_s2), .held(kl_use), .lat(kl_lat));            // S12: a held key keeps the shift it went down with
-    st_keys u_keys (.keys(keys_s2), .restore(rs_s2), .layout(kc_s2[0]), .ks_use(kl_use), .ks_lat(kl_lat), .matrix_ext(kbd_matrix_raw));
+    wire [63:0] kl_use, kl_lat, keys_f;
+    st_shlk u_shlk (.k_in(keys_s2), .clk(clk), .k_out(keys_f));                               // S15: SHIFT LOCK survives the host's poll blips (st_keys.v)
+    st_klatch u_klatch (.clk(clk), .keys(keys_f), .held(kl_use), .lat(kl_lat));             // S12: a held key keeps the shift it went down with
+    st_keys u_keys (.keys(keys_f), .restore(rs_s2), .layout(kc_s2[0]), .ks_use(kl_use), .ks_lat(kl_lat), .matrix_ext(kbd_matrix_raw));
     st_kdelay u_kdelay (.clk(clk), .hold(pause_eff), .m_in(kbd_matrix_raw), .m_out(kbd_matrix));   // S12: the shift lines go before the key (st_keys.v)
     st_joy  u_joy  (.joy1(j1_s2), .joy2(j2_s2), .cfg(jc_s2[1:0]), .joy_mouse(joy_mouse), .joy_stick(joy_stick),
                     .ste_pad0(ste_pad0), .ste_pad1(ste_pad1));
@@ -416,23 +451,31 @@ module st_core #(
         .build(build), .ddr_cal(ddr_cal), .px_we(px_we), .px_re(px_re), .px_rdata(px_rdata), .ev_vsync(px_ev_vsync), .ev_flip(px_ev_flip),
         .ctrl(r_ctrl), .mem_cfg(r_mem), .mach_cfg(r_mach), .misc_cfg(r_misc), .flp_cfg(r_flp), .key_cfg(r_key), .mouse_cfg(r_mouse),
         .joy_cfg(r_joy), .cfg_tgl(r_cfgtgl), .mount_tgl(r_mount), .present(r_present), .ro(r_ro), .size_ovr0(r_sz0), .size_ovr1(r_sz1),
-        .mouse_dx(r_mdx), .mouse_dy(r_mdy), .mouse_btn(r_mbtn), .mouse_tgl(r_mtgl),
+        .mouse_dx(r_mdx), .mouse_dy(r_mdy), .mouse_btn(r_mbtn), .mouse_tgl(r_mtgl), .midi_we(midi_we), .midi_d(midi_d), .midi_free(midi_free), .vmode60(r_v60), .rtc_v(r_rtc), .rtc_tgl(r_rtc_tgl),
+        .hd_mount_tgl(hd_mtgl), .hd_present(hd_pres), .hd_size0(hd_sz0), .hd_size1(hd_sz1), .hd_req_tgl(hd_rtgl), .hd_req_wr(hd_rwr),
+        .hd_req_unit(hd_runit), .hd_req_lba(hd_rlba), .hd_done_tgl(hd_dtgl),
         .x0_col(r_x0c), .y0_col(r_y0c), .x0_mono(r_x0m), .y0_mono(r_y0m), .fb_base(r_fbb), .fb_stride(r_fbs),
         .stat_sel(r_statsel), .dlog_pop(r_dpop), .dlog_ovf_clr_tgl(r_dovfclr),
         .status(status), .frame_tgl(pw_frame_tgl), .latest(pw_latest), .seq(pw_seq), .overruns(pw_over), .short_lines(pw_short),
         .ld_sum(ld_sum), .stat_val(sv_r), .dlog_empty(dlog_empty), .dlog_head(dlog_head), .dlog_ovf(dlog_ovf));
 
-    // ------------------------------------------------------------------------------------------------ the dummy VIC-II raster for the host's scaler
-    // 504 dots of 4 clocks per line, 312 lines: the frame the scaler locks to (vic_scaler.v), colour 0 (as amiga_core.v)
-    reg [1:0] dph = 2'd0; reg [8:0] dx = 9'd0, dy = 9'd0;
+    // ------------------------------------------------------------------------------------------------ the idle raster for the host's scaler and A/V port
+    // S18 (notes/large-core-60hz-menu-recipe.md in rix-multicore-management): one dot = 4 sys_clk; VMODE b0 (2 flops into sys_clk) picks
+    // 60 Hz: 501 x 263 dots (2004 x 263 sys_clk = 59.82 Hz, < 288 lines: av_rgb runs the A/V port at 60 Hz) or 50 Hz: 504 x 312 (50.12 Hz).
+    // 10-bit counters (9 bits truncate). Colour 0, as amiga_core.v. The app's "Video system" op writes VMODE with picture_set_system.
+    (* ASYNC_REG = "TRUE" *) reg [1:0] v60_s = 2'b11;
+    always @(posedge sys_clk) v60_s <= {v60_s[0], r_v60};
+    reg [1:0] dph = 2'd0; reg [9:0] dx = 10'd0, dy = 10'd0;
+    wire [9:0] dx_last = v60_s[1] ? 10'd500 : 10'd503;
+    wire [9:0] dy_last = v60_s[1] ? 10'd262 : 10'd311;
     always @(posedge sys_clk) begin
         dph <= dph + 2'd1;
         if (dph == 2'd3) begin
-            if (dx == 9'd503) begin dx <= 9'd0; dy <= (dy == 9'd311) ? 9'd0 : dy + 9'd1; end
-            else dx <= dx + 9'd1;
+            if (dx >= dx_last) begin dx <= 10'd0; dy <= (dy >= dy_last) ? 10'd0 : dy + 10'd1; end
+            else dx <= dx + 10'd1;
         end
         pix_color <= 4'd0;
     end
-    assign pix_x = {1'b0, dx};
-    assign pix_y = dy;
+    assign pix_x = dx;
+    assign pix_y = dy[8:0];
 endmodule

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# S4 IKBD ROM load path. Lives in the work repo; build output goes to ~/atarist-sim/s4_out (ignored by git).
-#   bash ~/atarist-sim/scripts/s4.sh bench          check 1: iverilog bench of ikbd_rom_ld + MCU_BIROM (EXT_LOAD=1): load, reload, blank,
+# S4 IKBD ROM load path. Lives in the work repo; build output goes to ~/atarist-plan/s4_out (ignored by git).
+#   bash ~/atarist-plan/scripts/s4.sh bench          check 1: iverilog bench of ikbd_rom_ld + MCU_BIROM (EXT_LOAD=1): load, reload, blank,
 #                                                    timeout, st_idle gating, hold covers the load, with a negative control (seconds)
-#   bash ~/atarist-sim/scripts/s4.sh build          check 2: two sims from ~/MegaST/CORE (never modified), both with -DKBD_TRACE:
+#   bash ~/atarist-plan/scripts/s4.sh build          check 2: two sims from ~/MegaST/CORE (never modified), both with -DKBD_TRACE:
 #                                                    ref = pristine upstream (the S0 sim), ext = S2 patch + S4 patch, ROM through the port
-#   bash ~/atarist-sim/scripts/s4.sh run [n]        n frames (default 130, ~15 min), three runs in parallel: ref + key press, ext + key press,
+#   bash ~/atarist-plan/scripts/s4.sh run [n]        n frames (default 130, ~15 min), three runs in parallel: ref + key press, ext + key press,
 #                                                    ref without a key (control: the key must add bytes); then compare
-#   bash ~/atarist-sim/scripts/s4.sh compare        only the comparison
+#   bash ~/atarist-plan/scripts/s4.sh compare        only the comparison
 # Check 2 passes when the "IKBD byte xx" lines of ext equal ref (same bytes, same order, key press included), the key run differs from
 # the no-key control, and the loader's byte sum equals the sum of ikbd.hex. All frames are also compared (they should be identical too:
 # the load finishes while the machine is still in its power-on reset).
 set -euo pipefail
 
-PLAN=~/atarist-sim
+PLAN=~/atarist-plan
 OUT=$PLAN/s4_out
 TOS=~/atarist-roms/etos192uk.img
 WR=~/atarist-work/megast-s4ref
