@@ -1,10 +1,10 @@
 // S16 bench: bytes written into st_midi come out as 31250 baud 8N1 (decoded at mid-bit), in order, none lost while `free` is obeyed;
 // (the bench writes while free > 1: its write lands one clock after it looks, the app reads free before each burst instead).
-// The bench runs at 16 clocks per bit (CLK_HZ 500000); the board uses CLK_HZ 100 MHz = 3200 clocks per bit.
+// The bench runs at 16 clocks per bit (tick always 1); on the board a bit is 32 ticks of machine time (S21; sim/s21/tb_link.v).
 module tb_midi;
     reg clk = 0, rst = 1, we = 0; reg [7:0] d = 0;
     wire [6:0] free; wire txd;
-    st_midi #(.CLK_HZ(500000)) dut (.clk(clk), .rst(rst), .we(we), .d(d), .free(free), .txd(txd));
+    st_midi #(.DIV(16)) dut (.clk(clk), .rst(rst), .tick(1'b1), .we(we), .d(d), .free(free), .txd(txd));
     always #5 clk = ~clk;
     localparam integer DIV = 16, N = 300;
     reg [7:0] sent [0:N-1]; integer ns = 0, nr = 0, bad = 0, i, k;

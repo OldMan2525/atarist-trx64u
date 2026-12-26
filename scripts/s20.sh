@@ -72,6 +72,8 @@ bench() {
   echo "mirror, busy:";    v vfb --top-module tb_vfb_busy "$W/sim/s20/tb_vfb_busy.v" "$W"/rtl/st_{vfb,afifo_rr,ce}.v
   echo "MIDI OUT:";        v midi --top-module tb_midi_out -DFAW=4 "$W/sim/s20/tb_midi_out.v" "$W"/rtl/st_{midi_rx,afifo_rr,ce}.v "$M/CORE/AtariST_MiSTer/rtl/acia.v"
   g++ -DUSB_MIDI_NATIVE_TEST -I "$W/upstream/app/lib" -o "$b/tmo" "$W/sim/s20/test_usb_midi_out.cc" "$W/upstream/app/lib/usb_midi.cc" && "$b/tmo"
+  echo "MIDI IN, load:";   v link --top-module tb_link "$W/sim/s21/tb_link.v" "$W/sim/s21/old_midi.v" "$W"/rtl/st_{midi,ce,ikbd_ce}.v "$M/CORE/AtariST_MiSTer/rtl/acia.v"
+  echo "keyboard, load:";  ARGS="+ms=400 +lat=45" bash "$W/sim/s21/sys/run.sh" "$M" "$b/kbd" 2>&1 | grep 'S21' | tail -1
   echo "whole core:";      bash "$W/sim/s20/sys/run.sh" "$M" "$b/sys" 2>&1 | grep 'S20' | tail -1
 }
 case "${1:-}" in tree|build|pack|bench) "$1" ;; all) tree; build; pack ;; *) sed -n '2,8p' "$0"; exit 2 ;; esac

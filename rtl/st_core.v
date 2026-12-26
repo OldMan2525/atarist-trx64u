@@ -7,7 +7,7 @@
 //                 st_mouse, st_ikbd_ce, the configuration copy and the counters. Never gated.
 //   clk32       = BUFGCE(base, CE = st_ce.ce): the machine (atarist_m65 clk_32, clk_96 tied to it: only the Viking card and the SDRAM
 //                 controller use it, both are off) and the pixel side of st_pixw. 32.0833 MHz on average, stops while st_mem waits.
-//   clk2        = BUFG(st_ikbd_ce.clk2): the IKBD's 2.005 MHz, the NCO's toggle flop (high and low for 8 or 9 base clocks each). Not a
+//   clk2        = BUFG(st_ikbd_ce.clk2): the IKBD's 2.005 MHz, a toggle flop (S21: 8 machine edges a half period = at least 8 base clocks). Not a
 //                 BUFGCE pulse: HD63701 runs its core on the falling edge and its ports on the rising edge, so a pulse one base clock wide left
 //                 those paths 14.5 ns (route WNS -2.6 ns, PLAN S9). st_timing.xdc makes it a generated clock (divide by 16 = the shortest
 //                 phases); every edge is still a base edge, so the crossings to the base clock and the machine clock are timed, no CDC.
@@ -22,7 +22,6 @@
 `timescale 1ns / 1ps
 module st_core #(
     parameter [31:0] ST_FTW   = 32'd3996109113,   // st_ce:  2^32 * 32.083333 / 34.483 (base = 1000 / 29 MHz)
-    parameter [31:0] IK_FTW   = 32'd499513639,    // st_ikbd_ce: 2^32 * (32.083333 / 8) / 34.483
     parameter integer OVERLAY = 0,               // frame writer debug overlay (S16: off for release)
     parameter integer BRINGUP_GREY = 0            // S11-BRINGUP: palette 0 dark grey in st_pixw (S16: off for release)
 ) (
@@ -115,7 +114,11 @@ module st_core #(
     wire [63:0] r_rtc; wire r_rtc_tgl;             // S19: the clock time (quasi static) and its load toggle (cpu_clk)
     (* ASYNC_REG = "TRUE" *) reg [1:0] rtc_tgl_s = 2'b00;
     always @(posedge clk) rtc_tgl_s <= {rtc_tgl_s[0], r_rtc_tgl};                                    // S18: VMODE b0 (cpu_clk), the idle raster's standard
-    st_midi #(.CLK_HZ(100000000)) u_midi (.clk(cpu_clk), .rst(cpu_rst), .we(midi_we), .d(midi_d), .free(midi_free), .txd(midi_line));
+    // S21: the machine's time for u_midi: mtk2 changes every 32 machine edges, three flops into cpu_clk, each change is one tick
+    reg mtk = 1'b0; always @(posedge clk) if (ik_ce) mtk <= ~mtk;                                  // changes every 16 machine edges
+    reg mtk2 = 1'b0; always @(posedge clk) if (ik_ce & mtk) mtk2 <= ~mtk2;                         // changes every 32
+    (* ASYNC_REG = "TRUE" *) reg [2:0] mtk_s = 3'b000; always @(posedge cpu_clk) mtk_s <= {mtk_s[1:0], mtk2};
+    st_midi #(.DIV(32)) u_midi (.clk(cpu_clk), .rst(cpu_rst), .tick(mtk_s[2] ^ mtk_s[1]), .we(midi_we), .d(midi_d), .free(midi_free), .txd(midi_line));
     (* ASYNC_REG = "TRUE" *) reg [1:0] midi_rx_s = 2'b11;
     always @(posedge clk) midi_rx_s <= {midi_rx_s[0], midi_line};
     // S20: the ST's MIDI OUT -> the application (USB MIDI): read in machine time (ce), a 2 KB FIFO into cpu_clk
@@ -258,7 +261,7 @@ module st_core #(
     wire [31:0] st_edges, st_blocked, st_lost; wire [17:0] st_lag_max, st_lag;
     st_ce #(.FTW(ST_FTW)) u_ce (.clk(clk), .rst(rst_b), .hold(mem_hold), .freeze(pause_eff), .stall(vk_stall), .ce(ce),
         .st_edges(st_edges), .st_blocked(st_blocked), .st_lost(st_lost), .st_lag_max(st_lag_max), .lag(st_lag));
-    st_ikbd_ce #(.FTW(IK_FTW)) u_ikce (.clk(clk), .rst(rst_b), .hold(pause_eff), .clk2(ik_clk2), .ce(ik_ce));
+    st_ikbd_ce u_ikce (.clk(clk), .rst(rst_b), .m_edge(ce), .clk2(ik_clk2), .ce(ik_ce));   // S21: from the machine's edges, no free NCO any more
 
     // the DDR2 real-time port c_*: st_mem, and ikbd_rom_ld while it copies (st_mem is idle then, the machine is held)
     wire [26:0] m_c_addr; wire [2:0] m_c_cmd; wire m_c_en, m_c_wdf_wren; wire [127:0] m_c_wdf_data; wire [15:0] m_c_wdf_mask;

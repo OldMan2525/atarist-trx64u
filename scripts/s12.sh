@@ -65,7 +65,7 @@ stage_bench() {
   [ "$sha" = "$ACIA_SHA" ] && echo "bench: acia.v = the MiSTer copy (sha256 ${sha:0:16}...)" || echo "bench: NOTE acia.v differs from the MiSTer copy (sha256 ${sha:0:16}...): the result still counts, say so"
   local m
   for m in 0 1 2; do
-    iverilog -g2012 -P tb_ikpause.MODE=$m -o "$out/ikp$m" "$PLAN/sim/s12/tb_ikpause.v" "$PLAN/rtl/st_ce.v" "$PLAN/rtl/st_ikbd_ce.v" "$ACIA" > "$out/iv$m.log" 2>&1 \
+    iverilog -g2012 -P tb_ikpause.MODE=$m -o "$out/ikp$m" "$PLAN/sim/s12/tb_ikpause.v" "$PLAN/rtl/st_ce.v" "$PLAN/rtl/st_ikbd_ce.v" "$PLAN/sim/s21/old_ikbd_ce.v" "$ACIA" > "$out/iv$m.log" 2>&1 \
       || { grep -v timescale "$out/iv$m.log" | head; fatal "iverilog MODE=$m"; }
     vvp -n "$out/ikp$m" > "$out/ikp$m.log" 2>&1 &
   done

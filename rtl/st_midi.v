@@ -1,21 +1,23 @@
 // S16: USB MIDI keyboard -> the ST's MIDI IN. The application writes MIDI bytes (from the host's USB-MIDI driver) into a FIFO through
 // the register MIDI_TX (st_regs 1D0); this block sends them as a 31250 baud 8N1 serial line, the line that atarist_m65's MIDI ACIA
 // (midi_rxd) reads, exactly as a MIDI cable into a real ST would. MIDI_TX read = free FIFO slots, so the application never overfills it.
+// S21: a bit is DIV ticks of the MACHINE's time (st_core: `tick` = one cpu_clk every 32 machine edges, so a bit is 1024 machine edges, exactly the
+// ACIA's 31250 baud). Before it was timed by cpu_clk: while the machine caught up after heavy memory work its ACIA ran 7.5 % fast and damaged bytes, and
+// a byte on the line when the menu opened was lost.
 // Written for this project.
 `timescale 1ns / 1ps
 module st_midi #(
-    parameter integer CLK_HZ = 100000000,          // cpu_clk
-    parameter integer BAUD   = 31250,
+    parameter integer DIV    = 32,                 // ticks per bit
     parameter integer AW     = 6                   // FIFO 2^AW bytes
 ) (
     input  wire          clk,
     input  wire          rst,
+    input  wire          tick,                     // one clock wide: machine time
     input  wire          we,                       // one clock per byte
     input  wire [7:0]    d,
     output wire [AW:0]   free,
     output reg           txd = 1'b1                // idle high (MIDI current loop off)
 );
-    localparam integer DIV = CLK_HZ / BAUD;        // 3200 at 100 MHz
     reg [7:0]  mem [0:(1<<AW)-1];
     reg [AW:0] wp = 0, rp = 0;
     wire [AW:0] used = wp - rp;
@@ -33,7 +35,7 @@ module st_midi #(
                 mem[wp[AW-1:0]] <= d;
                 wp <= wp + 1'b1;
             end
-            if (bitn == 0) begin
+            if (tick) begin if (bitn == 0) begin
                 txd <= 1'b1;
                 if (used != 0) begin
                     sh <= mem[rp[AW-1:0]];
@@ -56,7 +58,7 @@ module st_midi #(
                     sh <= {1'b0, sh[7:1]};
                     bitn <= bitn + 1'b1;
                 end
-            end
+            end end
         end
     end
 endmodule

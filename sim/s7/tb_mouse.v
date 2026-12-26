@@ -17,7 +17,8 @@ module tb_mouse;
     always #6.8 cpu = ~cpu;                              // ~73.5 MHz, unrelated
     reg rst = 1;
     wire clk2, ce2;
-    st_ikbd_ce ce (.clk(clk), .rst(rst), .hold(1'b0), .clk2(clk2), .ce(ce2));
+    reg [32:0] nco = 0; always @(posedge clk) nco <= {1'b0, nco[31:0]} + 33'd4052848999;      // S21: the machine's edges (st_ce without stalls)
+    st_ikbd_ce ce (.clk(clk), .rst(rst), .m_edge(nco[32]), .clk2(clk2), .ce(ce2));
 
     reg  [7:0] dx = 0, dy = 0; reg [2:0] btn = 0; reg tgl = 0; reg [2:0] cfg = 0;
     wire [24:0] pm; wire [15:0] words, sats;

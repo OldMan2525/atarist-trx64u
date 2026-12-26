@@ -1,6 +1,7 @@
 # Development notes (Atari ST core)
 
 > **0.3.8 note (2026-12-26):** v0.3.8 is built with `scripts/s20.sh` (README "Build"). `sim/s20` holds its benches; `sim/s20/sys/run.sh` runs a 68000 program on the whole core.
+> v0.3.8.1: `sim/s21` (keyboard and MIDI IN while the machine lags and catches up; `sim/s21/sys/run.sh` on the whole core).
 
 > **0.3.6 note (2026-12-21):** the steps below describe the 0.2.x builds. From v0.3.6 the core is built with `scripts/s18.sh`
 > (branch / prep / commit / build / pack, see README "Build"); `scripts/s16.sh` and `scripts/s17.sh` hold the MIDI and hard disk benches.
@@ -13,7 +14,7 @@ Condensed from the former PLAN.md working diary.
   small parameterised patches in `patches/` (default = upstream behaviour).
 - ST RAM (512 KB to 4 MB) lives in DDR2 behind a cache with a whole-machine stall on a miss (`rtl/st_mem.v`).
   The ST clock is a BUFGCE-gated clock from a ~34 MHz base with an NCO (`rtl/st_ce.v`) for the exact 32.084 MHz average.
-  IKBD runs unstalled on a free 2.005 MHz enable (`st_ikbd_ce.v`).
+  IKBD runs at 2.005 MHz, divided from the machine's own clock edges since v0.3.8.1 (`st_ikbd_ce.v`).
 - Video: always a 640x400 layer; colour is line-doubled in the frame writer (`st_pixw.v`, `st_vfb.v`); colour/mono switch at frame start.
 - TOS (192/256 KB) is loaded by the host app into the DDR2 window (rom_set); the 4 KB IKBD ROM is copied to BRAM at reset (`ikbd_rom_ld.v`).
 - Floppies: raw images in window slots with a dirty log, sector server in gateware (`st_fdd.v`, `st_fdwp.v`).

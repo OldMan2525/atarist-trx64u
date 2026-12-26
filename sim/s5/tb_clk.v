@@ -1,4 +1,4 @@
-// S5 clock check: the gated ST clock (st_ce + a BUFGCE model) and the free IKBD clock (st_ikbd_ce), measured over a 20 ms window in
+// S5 clock check: the gated ST clock (st_ce + a BUFGCE model) and the IKBD clock (st_ikbd_ce, S21: divided from the machine's edges), measured over a 20 ms window in
 // simulated time, against the bench's own picosecond time axis (not against any DUT counter).
 //   FB_HZ        base clock in Hz (34.000 MHz from an own MMCM, or 34.483 = 1000/29 from the free CLKOUT3 of mmcm_ddr)
 //   VMODE        System Mode 0..3: sets the host's sys_clk model (31.527778 / 32.725694 / 32.765152 / 31.584821 MHz). The ST clocks
@@ -44,7 +44,7 @@ module tb_clk;
     wire [31:0] st_edges, st_blocked, st_lost; wire [17:0] st_lag_max, lag;
     st_ce #(.FTW(FTW_ST)) u_ce (.clk(clk), .rst(rst), .hold(hold), .freeze(1'b0), .stall(1'b0), .ce(ce), .st_edges(st_edges), .st_blocked(st_blocked),
                                 .st_lost(st_lost), .st_lag_max(st_lag_max), .lag(lag));
-    st_ikbd_ce #(.FTW(FTW_IK)) u_ik (.clk(clk), .rst(rst), .hold(1'b0), .clk2(clk2), .ce(ik_ce));
+    st_ikbd_ce u_ik (.clk(clk), .rst(rst), .m_edge(ce), .clk2(clk2), .ce(ik_ce));
     // BUFGCE: CE latched while the clock is low
     reg ce_l = 1'b0;
     always @(*) if (!clk) ce_l = ce;
