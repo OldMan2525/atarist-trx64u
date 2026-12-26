@@ -8,8 +8,10 @@
 // at +16 bytes. Word o lands at VB + o * 32 bytes (80 * 32 = 2560 = 1280 * 2: the lines follow each other with no gap). No shadow copy is
 // needed, byte writes included. Only the first 81920 words (160 KB, the visible raster) are mirrored.
 //
-// The writes cross into ui_clk through st_afifo_rr (16 entries; the CPU writes at most every 4 machine clocks, the drain takes 2-3 ui clocks
-// per beat plus the DDR2's answer). A full FIFO drops the write and counts it (`drops`, should stay 0).
+// The writes cross into ui_clk through st_afifo_rr (32 entries; the CPU writes at most every 4 machine clocks, the drain takes 2-3 ui clocks
+// per beat plus the DDR2's answer). S20: no write can be lost any more: with 8 entries or fewer left `stall` holds the machine clock (st_ce, the
+// ticks are owed and caught up), so a DDR2 that is busy for long (HDMI and the A/V port reading 1280 pixels a line) makes the machine wait
+// a few microseconds instead of leaving wrong pixels on the screen. `drops` still counts (a control: it must stay 0).
 // The frame writer's DDR2 port (st_eport port A) is shared with st_pixw: per write, the owner keeps the port while its `en` is up; when the
 // owner's `en` is down for a clock and the other one asks, the port changes owner. Both write single 128-bit beats with en / rdy.
 `timescale 1ns / 1ps
@@ -24,6 +26,7 @@ module st_vfb #(
     input  wire [15:0]  din,
     output reg  [15:0]  drops = 16'd0,                // clk: writes lost to a full FIFO
     output reg  [31:0]  writes = 32'd0,               // clk: visible writes mirrored
+    output wire         stall,                        // clk (a flop): no further machine edge, please
     // ui_clk side
     input  wire         ui_clk,
     input  wire         ui_rst,
@@ -43,7 +46,7 @@ module st_vfb #(
     wire ff_full, ff_empty;
     wire [34:0] ff_q;
     reg  ff_rd = 1'b0;
-    st_afifo_rr #(.W(35), .AW(4)) u_ff (.wclk(clk), .wrst(rst), .wr(vis), .wdata({ds, off, din}), .full(ff_full),
+    st_afifo_rr #(.W(35), .AW(5), .AFREE(8)) u_ff (.wclk(clk), .wrst(rst), .wr(vis), .wdata({ds, off, din}), .full(ff_full), .afull(stall),
         .rclk(ui_clk), .rrst(ui_rst), .rd(ff_rd), .rdata(ff_q), .empty(ff_empty));
     always @(posedge clk) begin
         if (rst) begin drops <= 16'd0; writes <= 32'd0; end

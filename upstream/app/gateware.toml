@@ -11,7 +11,7 @@ u2p_io_base = 0x10100000
 id = "ATST"
 block = "ident"
 
-# 000-00F: the ID "ATST" (byte 0 first), CAPS 0xC0 (page 6 = the host's pixel layer, RGB565), CAPS2 0x02, CORE_VER, BUILD (the host's USR_ACCESS), FEATURES 0x1F
+# 000-00F: the ID "ATST" (byte 0 first), CAPS 0xC0 (page 6 = the host's pixel layer, RGB565), CAPS2 0x02, CORE_VER, BUILD (the host's USR_ACCESS), FEATURES 0x7F
 [[block]]
 name = "ident"
 module = "st_regs"
@@ -397,6 +397,80 @@ size = 0x18
   stride = 0x10
   dir = "w"
 
+# 180, 188 (S17): the ACSI hard disks 0 and 1: MOUNT (b0 present, any write announces the disk), SIZE in bytes. The base's sector server names them by number (desc.toml [sector_media])
+[[block]]
+name = "hd"
+module = "st_regs"
+owner = "core"
+address = 0x101A0180
+size = 0x10
+  [[block.property]]
+  name = "mount0"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+  [[block.property]]
+  name = "size0"
+  offset = 0x04
+  width = 32
+  dir = "rw"
+  [[block.property]]
+  name = "mount1"
+  offset = 0x08
+  width = 8
+  dir = "rw"
+  [[block.property]]
+  name = "size1"
+  offset = 0x0C
+  width = 32
+  dir = "rw"
+
+# 1A0 (S17): the sector mailbox: status (b0 pending, b1 write, b2 unit, b7:4 tag), LBA, done (the tag)
+[[block]]
+name = "mbox"
+module = "st_regs"
+owner = "core"
+address = 0x101A01A0
+size = 0x9
+  [[block.property]]
+  name = "status"
+  offset = 0x00
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "lba"
+  offset = 0x04
+  width = 32
+  dir = "r"
+  [[block.property]]
+  name = "done"
+  offset = 0x08
+  width = 8
+  dir = "w"
+
+# 1B0 (S19): the clock time for MegaST's rtc port (BCD s, min, h, day, month, year, weekday, 0x40), 1B8 any write loads it
+[[block]]
+name = "rtc"
+module = "st_regs"
+owner = "core"
+address = 0x101A01B0
+size = 0x9
+  [[block.property]]
+  name = "time_lo"
+  offset = 0x00
+  width = 32
+  dir = "rw"
+  [[block.property]]
+  name = "time_hi"
+  offset = 0x04
+  width = 32
+  dir = "rw"
+  [[block.property]]
+  name = "load"
+  offset = 0x08
+  width = 8
+  dir = "w"
+
 # 1C0 MOUSE_DX, 1C1 MOUSE_DY (sends the pair), 1C2 MOUSE_BTN
 [[block]]
 name = "mouse"
@@ -445,6 +519,29 @@ size = 0x1
   offset = 0x00
   width = 8
   dir = "rw"
+
+# 1D8 MIDI_RX_ST (S20: b0 a byte of the ST's MIDI OUT is there, b1 bytes were lost: write 1 clears), 1D9 MIDI_RX (the oldest byte), 1DA MIDI_RX_POP (W: take it out)
+[[block]]
+name = "midi_rx"
+module = "st_regs"
+owner = "core"
+address = 0x101A01D8
+size = 0x3
+  [[block.property]]
+  name = "status"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+  [[block.property]]
+  name = "data"
+  offset = 0x01
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "pop"
+  offset = 0x02
+  width = 8
+  dir = "w"
 
 # 1F0 DLOG_STATUS (b0 not empty, b1 overflow: write 1 clears), 1F1 DLOG_TRACK, 1F2 DLOG_DRIVE, 1F3 DLOG_POP
 [[block]]

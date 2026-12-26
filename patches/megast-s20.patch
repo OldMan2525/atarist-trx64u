@@ -1,0 +1,20 @@
+diff -ruN orig/CORE/verilog/acsi_ctrl.sv new/CORE/verilog/acsi_ctrl.sv
+--- orig/CORE/verilog/acsi_ctrl.sv	2026-12-26 07:37:35.507584793 +0000
++++ new/CORE/verilog/acsi_ctrl.sv	2026-12-26 07:37:35.523851023 +0000
+@@ -164,13 +164,13 @@
+ 				0:  resp_byte = (device != 0) ? 8'h7f : 8'h00;
+ 				2:  resp_byte = 8'h02;
+ 				4:  resp_byte = length[7:0] - 8'd5;
+-				8:  resp_byte = "M";  9: resp_byte = "E"; 10: resp_byte = "G"; 11: resp_byte = "A";
+-				12: resp_byte = "6"; 13: resp_byte = "5"; 14: resp_byte = " "; 15: resp_byte = " ";
++				8:  resp_byte = "C";  9: resp_byte = "6"; 10: resp_byte = "4"; 11: resp_byte = "U";   // TRX64U S20: the drive is the C64 Ultimate's
++				12: resp_byte = " "; 13: resp_byte = " "; 14: resp_byte = " "; 15: resp_byte = " ";
+ 				16: resp_byte = "H"; 17: resp_byte = "A"; 18: resp_byte = "R"; 19: resp_byte = "D";
+ 				20: resp_byte = "D"; 21: resp_byte = "I"; 22: resp_byte = "S"; 23: resp_byte = "K";
+ 				24: resp_byte = " "; 25: resp_byte = tgt ? "1" : "0";
+ 				26, 27, 28, 29, 30, 31: resp_byte = " ";
+-				32: resp_byte = "M"; 33: resp_byte = "6"; 34: resp_byte = "5"; 35: resp_byte = " ";
++				32: resp_byte = "C"; 33: resp_byte = "6"; 34: resp_byte = "4"; 35: resp_byte = "U";
+ 				default: ;
+ 			endcase
+ 		end

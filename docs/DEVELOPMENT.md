@@ -1,5 +1,7 @@
 # Development notes (Atari ST core)
 
+> **0.3.8 note (2026-12-26):** v0.3.8 is built with `scripts/s20.sh` (README "Build"). `sim/s20` holds its benches; `sim/s20/sys/run.sh` runs a 68000 program on the whole core.
+
 > **0.3.6 note (2026-12-21):** the steps below describe the 0.2.x builds. From v0.3.6 the core is built with `scripts/s18.sh`
 > (branch / prep / commit / build / pack, see README "Build"); `scripts/s16.sh` and `scripts/s17.sh` hold the MIDI and hard disk benches.
 

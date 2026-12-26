@@ -15,7 +15,7 @@ keep every credit line in every file. The Atari-specific files of this repositor
 Rights holders who see a problem with any part listed here: please contact us, and we remove the part concerned.
 
 Upstream projects (commit as pinned in scripts/s1_vendor.sh and CREDITS.md):
-  MegaST             commit 6ad2928967a7c5349135927428ba2a7176c89cdd; GPL v3. TODO(user): repository URL
+  MegaST             commit 6ad2928967a7c5349135927428ba2a7176c89cdd; GPL v3. https://github.com/freemchr/MegaST
   AtariST_MiSTer     https://github.com/MiSTer-devel/AtariST_MiSTer, commit 426ef87 (the tree MegaST is based on); GPL v2 or later
   fx68k              Jorge Cwik, inside AtariST_MiSTer/rtl/fx68k, its own LICENSE
   TRX64U-MultiCore   https://github.com/Jondalar/TRX64U-MultiCore, Alex Damhuis, GPL-3.0-or-later (host and patterns we copy, see PROVENANCE.md)

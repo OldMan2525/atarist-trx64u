@@ -6,7 +6,7 @@ id = "ATST"                  # st_regs.v ident.id
 board = "multicore"          # the ICAP loader answers 0x7A: the multicore profile, "Return to host menu"
 
 [ro]
-0x00C = 0x1F                 # FEATURES (cores/atarist/rtl/st_regs.v:10): b0 floppy dirty log, b1 audio KPIs, b2 catch-up KPI, b3 IKBD loader status, b4 frame writer registers
+0x00C = 0x7F                 # FEATURES (cores/atarist/rtl/st_regs.v:10): b0 floppy dirty log, b1 audio KPIs, b2 catch-up KPI, b3 IKBD loader status, b4 frame writer registers, b5 MIDI IN, b6 MIDI OUT
 
 [regs]
 0x0A0 = 0x01                 # CTRL: b0 HOLD, the machine in reset after power-up

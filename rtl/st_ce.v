@@ -24,6 +24,7 @@ module st_ce #(
     input  wire        rst,
     input  wire        hold,                       // st_mem: do not grant the next machine edge
     input  wire        freeze,                     // S12: no machine edge, and no tick is owed for it
+    input  wire        stall,                      // S20: no machine edge from the next base clock on, the ticks are owed (st_vfb: its FIFO is nearly full); a flop
     output wire        ce,                         // the next base edge is a machine edge
     output reg [31:0]  st_edges = 32'd0,           // machine edges granted
     output reg [31:0]  st_blocked = 32'd0,         // base clocks in which hold stopped an edge that was due
@@ -36,9 +37,12 @@ module st_ce #(
     reg  [DW-1:0] owed = {DW{1'b0}};
     wire [32:0]  sum  = {1'b0, acc} + {1'b0, FTW};
     wire         due  = tick | (|owed);
-    assign ce  = due & ~hold & ~freeze & ~rst;
+    // S20: freeze, stall and rst reach the gate as ONE flop (ce is the tight path: st_mem's hold comes out of a block RAM); one base clock later than before
+    reg          frz = 1'b0, blk = 1'b1;
+    always @(posedge clk) begin frz <= freeze; blk <= freeze | stall | rst; end
+    assign ce  = due & ~hold & ~blk;
     assign lag = owed;
-    wire [DW:0]  nxt  = {1'b0, owed} + {{DW{1'b0}}, tick & ~freeze} - {{DW{1'b0}}, ce};
+    wire [DW:0]  nxt  = {1'b0, owed} + {{DW{1'b0}}, tick & ~frz} - {{DW{1'b0}}, ce};
     always @(posedge clk) begin
         if (rst) begin
             acc <= 32'd0; tick <= 1'b0; owed <= {DW{1'b0}};
@@ -53,7 +57,7 @@ module st_ce #(
                 if (nxt[DW-1:0] > st_lag_max) st_lag_max <= nxt[DW-1:0];
             end
             if (ce) st_edges <= st_edges + 32'd1;
-            if (due & hold & ~freeze) st_blocked <= st_blocked + 32'd1;
+            if (due & hold & ~frz) st_blocked <= st_blocked + 32'd1;
         end
     end
 endmodule

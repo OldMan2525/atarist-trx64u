@@ -27,7 +27,7 @@ module tb_ikpause;
     reg stall = 1'b0;                  // st_mem's hold
     wire ce, ik_ce, clk2;
     st_ce #(.FTW(32'd3996109113)) u_ce (.clk(clk), .rst(rst),
-        .hold(stall | (MODE != 0 ? pause : 1'b0)), .freeze(MODE == 0 ? pause : 1'b0), .ce(ce),
+        .hold(stall | (MODE != 0 ? pause : 1'b0)), .freeze(MODE == 0 ? pause : 1'b0), .stall(1'b0), .ce(ce),
         .st_edges(), .st_blocked(), .st_lost(), .st_lag_max(), .lag());
     st_ikbd_ce #(.FTW(32'd499513639)) u_ik (.clk(clk), .rst(rst), .hold(MODE != 1 ? pause : 1'b0), .clk2(clk2), .ce(ik_ce));
 

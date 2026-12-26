@@ -249,7 +249,10 @@ module layer2_atarist (
     output wire win_port_rom,
     output wire win_port_use,
     output wire [7:0] win_port_wdata,
-    output wire win_port_we
+    output wire win_port_we,
+    // the flat build only (mono/core.toml layer2_extra): the chipset's raw line and vertical sync (sys_clk, high = active); top.v counts the lines between two vertical syncs for the A/V port's standard
+    output wire av_hs,
+    output wire av_vs
 );
 
     // the DDR2 ports c_* (real time) and e_* (general) are the Amiga's; the others of the edge stay idle
@@ -277,6 +280,10 @@ module layer2_atarist (
         .px_ev_flip(px_ev_flip), .build(usr_access), .ddr_cal(ddr_cal), .drv_led(a_drv_led));
     assign c64_halted = a_paused;
     assign c64_leds = {4'b0000, a_running};
+    // S18 (0.3.x, T259): the machine's line and frame syncs for the host's A/V port (top.v counts lines per frame -> av_v60): from st_core's
+    // idle raster (pix_x / pix_y, sys_clk), as the Amiga's layer 2 gives its own; only where layer2_amiga.v has these ports (0.3.x)
+    assign av_hs = (pix_x == 10'd0);
+    assign av_vs = (pix_y == 9'd0);
 
     // the application's DMA window is not served (it answers at once, as the Amiga core does)
     (* ASYNC_REG = "TRUE" *) reg [2:0] dq = 3'b000;

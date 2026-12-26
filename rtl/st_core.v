@@ -118,6 +118,12 @@ module st_core #(
     st_midi #(.CLK_HZ(100000000)) u_midi (.clk(cpu_clk), .rst(cpu_rst), .we(midi_we), .d(midi_d), .free(midi_free), .txd(midi_line));
     (* ASYNC_REG = "TRUE" *) reg [1:0] midi_rx_s = 2'b11;
     always @(posedge clk) midi_rx_s <= {midi_rx_s[0], midi_line};
+    // S20: the ST's MIDI OUT -> the application (USB MIDI): read in machine time (ce), a 2 KB FIFO into cpu_clk
+    wire midi_out, mrx_empty, mrx_ovf, mrx_pop, mrx_oclr; wire [7:0] mrx_data;
+    (* ASYNC_REG = "TRUE" *) reg [2:0] mrx_rst_s = 3'b111;       // the FIFO's reset in cpu_clk = the base clock's reset source
+    always @(posedge cpu_clk) mrx_rst_s <= {mrx_rst_s[1:0], cpu_rst};
+    st_midi_rx u_midi_rx (.clk(clk), .rst(rst_b), .ce(ce), .rxd(midi_out | init_r), .rclk(cpu_clk), .rrst(mrx_rst_s[2]), .pop(mrx_pop), .ovf_clr_tgl(mrx_oclr),
+        .data(mrx_data), .empty(mrx_empty), .ovf(mrx_ovf));
     wire [9:0] r_x0c, r_x0m; wire [8:0] r_y0c, r_y0m;
     wire [31:0] r_fbb, r_fbs;
     wire [3:0] r_statsel;
@@ -230,7 +236,7 @@ module st_core #(
         .hd_img_mounted(hd_mounted), .hd_sd_lba(hd_lba), .hd_sd_rd(hd_rd), .hd_sd_wr(hd_wr), .hd_sd_ack(hd_ack), .hd_sd_buff_din(hd_bdin),
         .kbd_matrix(kbd_matrix), .joy_mouse(joy_mouse), .joy_stick(joy_stick), .ste_pad0(ste_pad0), .ste_pad1(ste_pad1),
         .ps2_mouse(ps2_mouse),
-        .uart_rxd(1'b1), .uart_txd(), .uart_cts(1'b1), .uart_rts(), .uart_dtr(), .midi_rxd(midi_rx_s[1]), .midi_txd(),
+        .uart_rxd(1'b1), .uart_txd(), .uart_cts(1'b1), .uart_rts(), .uart_dtr(), .midi_rxd(midi_rx_s[1]), .midi_txd(midi_out),
         .par_din(8'hFF), .par_dout(), .par_dout_en(), .par_strobe(), .par_busy(1'b1),
         .video_r(video_r), .video_g(video_g), .video_b(video_b), .video_hs(video_hs), .video_vs(video_vs),
         .video_hblank(video_hblank), .video_vblank(video_vblank), .video_ce(video_ce), .video_31khz(video_31khz),
@@ -248,8 +254,9 @@ module st_core #(
         .mem_dout(mem_dout), .mem_rom_oe(mem_rom_oe), .mem_rom_addr(mem_rom_addr), .mem_rom_dout(mem_rom_dout));
 
     // ------------------------------------------------------------------------------------------------ clock enables, memory
+    wire        vk_stall;                                 // S20: st_vfb's FIFO is nearly full: the machine waits, no Viking pixel is lost
     wire [31:0] st_edges, st_blocked, st_lost; wire [17:0] st_lag_max, st_lag;
-    st_ce #(.FTW(ST_FTW)) u_ce (.clk(clk), .rst(rst_b), .hold(mem_hold), .freeze(pause_eff), .ce(ce),
+    st_ce #(.FTW(ST_FTW)) u_ce (.clk(clk), .rst(rst_b), .hold(mem_hold), .freeze(pause_eff), .stall(vk_stall), .ce(ce),
         .st_edges(st_edges), .st_blocked(st_blocked), .st_lost(st_lost), .st_lag_max(st_lag_max), .lag(st_lag));
     st_ikbd_ce #(.FTW(IK_FTW)) u_ikce (.clk(clk), .rst(rst_b), .hold(pause_eff), .clk2(ik_clk2), .ce(ik_ce));
 
@@ -376,7 +383,7 @@ module st_core #(
     // S14: the Viking card's picture: every write st_mem takes to the card's RAM ($C00000, word 0x600000) -> RGB565 at window 0xA00000
     wire        vk_w = mem_take & mem_req & mem_we & (mem_addr[23:17] == 7'b0110000);
     wire [15:0] vk_drops; wire [31:0] vk_writes;
-    st_vfb u_vfb (.clk(clk), .rst(rst_b), .w(vk_w), .ds(mem_ds), .off(mem_addr[16:0]), .din(mem_din), .drops(vk_drops), .writes(vk_writes),
+    st_vfb u_vfb (.clk(clk), .rst(rst_b), .w(vk_w), .ds(mem_ds), .off(mem_addr[16:0]), .din(mem_din), .drops(vk_drops), .writes(vk_writes), .stall(vk_stall),
         .ui_clk(ui_clk), .ui_rst(ui_rst), .p_addr(a_addr), .p_cmd(a_cmd), .p_en(a_en), .p_data(a_data), .p_rdy(a_rdy),
         .o_addr(m_addr), .o_cmd(m_cmd), .o_en(m_en), .o_data(m_data), .o_rdy(m_rdy));
     st_eport u_eport (
@@ -451,7 +458,7 @@ module st_core #(
         .build(build), .ddr_cal(ddr_cal), .px_we(px_we), .px_re(px_re), .px_rdata(px_rdata), .ev_vsync(px_ev_vsync), .ev_flip(px_ev_flip),
         .ctrl(r_ctrl), .mem_cfg(r_mem), .mach_cfg(r_mach), .misc_cfg(r_misc), .flp_cfg(r_flp), .key_cfg(r_key), .mouse_cfg(r_mouse),
         .joy_cfg(r_joy), .cfg_tgl(r_cfgtgl), .mount_tgl(r_mount), .present(r_present), .ro(r_ro), .size_ovr0(r_sz0), .size_ovr1(r_sz1),
-        .mouse_dx(r_mdx), .mouse_dy(r_mdy), .mouse_btn(r_mbtn), .mouse_tgl(r_mtgl), .midi_we(midi_we), .midi_d(midi_d), .midi_free(midi_free), .vmode60(r_v60), .rtc_v(r_rtc), .rtc_tgl(r_rtc_tgl),
+        .mouse_dx(r_mdx), .mouse_dy(r_mdy), .mouse_btn(r_mbtn), .mouse_tgl(r_mtgl), .midi_we(midi_we), .midi_d(midi_d), .midi_free(midi_free), .mrx_data(mrx_data), .mrx_empty(mrx_empty), .mrx_ovf(mrx_ovf), .mrx_pop(mrx_pop), .mrx_ovf_clr_tgl(mrx_oclr), .vmode60(r_v60), .rtc_v(r_rtc), .rtc_tgl(r_rtc_tgl),
         .hd_mount_tgl(hd_mtgl), .hd_present(hd_pres), .hd_size0(hd_sz0), .hd_size1(hd_sz1), .hd_req_tgl(hd_rtgl), .hd_req_wr(hd_rwr),
         .hd_req_unit(hd_runit), .hd_req_lba(hd_rlba), .hd_done_tgl(hd_dtgl),
         .x0_col(r_x0c), .y0_col(r_y0c), .x0_mono(r_x0m), .y0_mono(r_y0m), .fb_base(r_fbb), .fb_stride(r_fbs),

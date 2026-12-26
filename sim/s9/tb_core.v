@@ -105,7 +105,7 @@ module tb_core;
         repeat (20) @(posedge ui_clk); ui_rst <= 1'b0;
         // 1. registers
         rd(12'h000); chk(rv == "A", "ID0"); rd(12'h001); chk(rv == "T", "ID1"); rd(12'h002); chk(rv == "S", "ID2"); rd(12'h003); chk(rv == "T", "ID3");
-        rd(12'h004); chk(rv == 8'hC0, "CAPS"); rd(12'h008); chk(rv == 8'h78, "BUILD0"); rd(12'h00C); chk(rv == 8'h1F, "FEATURES");
+        rd(12'h004); chk(rv == 8'hC0, "CAPS"); rd(12'h008); chk(rv == 8'h78, "BUILD0"); rd(12'h00C); chk(rv == 8'h7F, "FEATURES");
         rd(12'h0A0); chk(rv == 8'h01, "CTRL after power-up = HOLD"); rd(12'h0A2); chk(rv == 8'h20, "MACH_CFG default (narrow border)");
         wr(12'h0A1, 8'h03); rd(12'h0A1); chk(rv == 8'h03, "MEM_CFG write/read");
         wr(12'h0A2, 8'h2B); rd(12'h0A2); chk(rv == 8'h2B, "MACH_CFG write/read");

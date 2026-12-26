@@ -53,7 +53,7 @@ foreach f {wf1772ip_pkg wf1772ip_am_detector wf1772ip_control wf1772ip_crc_logic
 # the ST's own RTL (S3-S9)
 set st_own [list $st/rtl/st_core.v $st/rtl/st_regs.v $st/rtl/st_eport.v $st/rtl/st_mem.v $st/rtl/st_ce.v $st/rtl/st_ikbd_ce.v \
   $st/rtl/ikbd_rom_ld.v $st/rtl/st_pixw.v $st/rtl/st_font5x7.v $st/rtl/st_fdd.v $st/rtl/st_afifo_rr.v $st/rtl/st_keys.v $st/rtl/st_joy.v \
-  $st/rtl/st_mouse.v $st/rtl/st_audio.v $st/rtl/st_fdwp.v $st/rtl/st_vfb.v $st/rtl/st_midi.v $st/rtl/st_hdd.v $st/rtl/st_bmux.v]
+  $st/rtl/st_mouse.v $st/rtl/st_audio.v $st/rtl/st_fdwp.v $st/rtl/st_vfb.v $st/rtl/st_midi.v $st/rtl/st_midi_rx.v $st/rtl/st_hdd.v $st/rtl/st_bmux.v]
 puts "=== S9: [llength $st_v] MegaST Verilog files, [llength $st_vhdl] VHDL, [llength $st_own] own RTL files"
 
 # Gideon's VHDL (the host's)
@@ -116,7 +116,7 @@ read_xdc $hd/ddr2_pins.xdc
 read_xdc $hd/pins.xdc
 read_xdc $hd/gtp_pins.xdc
 read_xdc $hd/usb_pins.xdc
-read_xdc ../cores/amiga1200/mono/avid_pins.xdc   ;# S18 (0.3.x, T259 P6): the A/V port's balls, as the A1200
+read_xdc ../cores/atarist/mono/avid_pins.xdc   ;# S18 (0.3.x, T259 P6): the A/V port's balls, as the A1200 (S20: our own copy, 0.3.8 has no A1200)
 if {[info exists ::env(TRX_NOXDC)] && $::env(TRX_NOXDC) ne ""} { puts "=== S9 EXPERIMENT: st_timing.xdc not read" } else { read_xdc ../cores/atarist/mono/st_timing.xdc }
 if {[info exists ::env(TRX_PRE)] && $::env(TRX_PRE) ne ""} { puts "=== S9 EXPERIMENT: $::env(TRX_PRE)"; eval $::env(TRX_PRE) }
 set st_xtra {}

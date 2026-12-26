@@ -1,16 +1,18 @@
 # Atari ST / STe core for TRX64U-MultiCore
 
-An Atari ST/STe (68000, MegaST-based: colour and mono video, YM2149, floppy A/B, two ACSI hard disks, MIDI IN from a USB
-MIDI keyboard, the C64U's clock, IKBD keyboard/mouse/joystick) for the
+An Atari ST/STe (68000, MegaST-based: colour and mono video, YM2149, floppy A/B, the Viking 1280 x 1024 card, two ACSI hard disks, MIDI IN and OUT over
+USB, the C64U's clock, IKBD keyboard/mouse/joystick) for the
 [TRX64U-MultiCore](https://github.com/jondalar/TRX64U-MultiCore) host on the Commodore 64 Ultimate.
 It is a large (flat) core: host and core are one bitstream. Credits: [CREDITS.md](CREDITS.md).
 
-**Status: experimental, core id `atarist`.** Tested on a C64 Ultimate with TRX64U-MultiCore host **0.3.6** (build `e5b59089`):
-EmuTOS and TOS boot, keyboard, mouse, joystick, colour and mono video, floppy read and write with write protect, two ACSI
+**Status: experimental, core id `atarist`.** Tested on a C64 Ultimate with TRX64U-MultiCore host **0.3.8** (build `980d7218`):
+the Viking card's 1280 x 1024 screen from repeated cold starts and resets, the menu over it, and the normal ST screen. Tested with
+v0.3.6 (build `e5b59089`), not all of it repeated on this build: EmuTOS and TOS boot, keyboard, mouse, joystick, colour and mono video, floppy read and write with write protect, two ACSI
 hard disks (ICD PRO driver, booting from the hard disk, copying between the two), a USB MIDI keyboard (Alesis Q49) into the ST's
 MIDI IN (notes, velocity, pitch bend, mod wheel, sustain), the date and time from the C64U's clock, the A/V port and the
-menu at 60 Hz, "Video system" PAL / NTSC / PAL-60, Core program = Flash and = SD card. Not yet: 1.44 MB (HD) floppies
-(720 KB images only). Please report bugs in [Issues](../../issues).
+menu at 60 Hz, "Video system" PAL / NTSC / PAL-60, Core program = Flash and = SD card. USB MIDI OUT is new and has
+only been simulated: reports are welcome. Known problem: in some programs a key can go on repeating until RUN/STOP is pressed. Not yet:
+1.44 MB (HD) floppies (720 KB images only). Please report bugs in [Issues](../../issues).
 
 ## Install
 Download `atarist.cor` from the [latest release](../../releases/latest/download/atarist.cor) and put it in the cores folder of the host.
@@ -28,24 +30,29 @@ Put these on the stick in `roms/atarist/`; none are included or distributed here
   `dd if=/dev/zero of=st-hd.img bs=1M count=32`. Partition and format it with a hard disk driver on a floppy (ICD PRO: ICDBOOT.PRG,
   ICDFMT.PRG with verify 0, HDUTIL.PRG "Boot" makes it bootable; AHDI and HDDRIVER work the same way).
 - **USB MIDI:** plug a class-compliant USB MIDI keyboard into the C64U after the core has started (or plug it in again): its notes
-  arrive at the ST's MIDI IN at 31250 baud, as from a MIDI cable, for any ST MIDI program. MIDI OUT is not connected.
+  arrive at the ST's MIDI IN at 31250 baud, as from a MIDI cable, for any ST MIDI program. The ST's MIDI OUT
+  goes to every class-compliant USB MIDI device that has an output (a USB MIDI interface, a USB synthesizer); simulated only so far.
+- **Viking 1280 x 1024 (mono):** "Viking card" on (at the next reset), Mono, EmuTOS 192K and `mist_vhi.prg` in the AUTO folder. Sharpest at
+  1080p, or full screen with the menu's 1280 x 1024 picture mode.
 - **Clock:** the ST gets the C64U's date and time at every start and reset.
 - **Video system** (menu): PAL 50 Hz, NTSC 60 Hz or PAL-60, for HDMI and the A/V port.
 
 ## Build
-The scripts in `scripts/` build the core in a TRX64U-MultiCore **v0.3.6** checkout (`cores/atarist/`), not standalone; Vivado 2024.1,
-about 45-65 min. They assume a MegaST checkout in `~/MegaST` (the pinned commit in CREDITS.md; the upstream machine sources are
-not in this repository, `patches/` are applied to them) and this repository in `~/atarist-plan`:
-`scripts/s18.sh branch` (branch atarist-0.3.6 from tag v0.3.6), `prep` (own RTL, MegaST patch, host copy and layer 2 derived from
-the tree's Amiga 1200, app from `upstream/app`), `commit`, `build` (`build_core.sh atarist`), `pack` (links the core's own app
-with `tools/sdk_core_app.sh` from the SDK package of the build and packs the `.cor` with `tools/pack_large_cor.sh`).
-Benches (iverilog): `scripts/s16.sh bench` (MIDI), `scripts/s17.sh bench` (hard disks). See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+The scripts in `scripts/` build the core in a TRX64U-MultiCore **v0.3.8** checkout (`cores/atarist/`), not standalone; Vivado 2024.1,
+about 45-90 min. One script does it in a build tree of its own (`~/trx-atarist-038`):
+`bash scripts/s20.sh all` = `tree` (MultiCore v0.3.8 plus `cores/atarist`, made by `tools/gen_tree.py` from this repository, MegaST at the pinned
+commit and the Amiga 1200 host copy of the tag v0.3.7, compared with `upstream/tree.sha256`), `build` (`build_core.sh atarist`, the maintainer's
+wrapper around the tree's own `ci/` scripts) and `pack` (links the app with SDK 0.8.1 and packs the `.cor`). It clones over SSH; for HTTPS set
+`UP=https://github.com/Jondalar/TRX64U-MultiCore MUP=https://github.com/freemchr/MegaST`.
+Benches: `scripts/s20.sh bench` (Viking, MIDI OUT, the whole core), `scripts/s16.sh bench` (MIDI IN), `scripts/s17.sh bench` (hard disks).
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Versioning
 A release `vX.Y.Z` is built and tested against TRX64U-MultiCore host `X.Y.Z` and runs only on that host.
 
 | Release | Host |
 |---|---|
+| v0.3.8 | 0.3.8 (Viking fixed and in full width, USB MIDI OUT) |
 | v0.3.6 | 0.3.6 (first release: hard disks, USB MIDI IN, clock, 60 Hz A/V menu) |
 
 ## Provenance and checks

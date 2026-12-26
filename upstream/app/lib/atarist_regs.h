@@ -26,8 +26,10 @@
 #define AS_MOUSE_CFG     AS_OFS(DRV_machine_mouse_cfg_ADDR)   // b0 the registers' DY counts up (inverts Y), b1 invert X, b2 swap the buttons (no commit)
 #define AS_JOY_CFG       AS_OFS(DRV_machine_joy_cfg_ADDR)   // b0 swap the host's joystick ports, b1 port 0 off (no commit)
 #define AS_STATUS        AS_OFS(DRV_machine_status_ADDR)   // R b0 hold b1 running b2 PAUSED (Freeze) b3 IKBD ROM loaded b4 IKBD ROM blank b5 IKBD load timed out b6 IKBD held in reset b7 Viking picture
+#define AS_MISC_VIKING   0x08u       // MISC_CFG b3: the Viking card (the setting's bit)
 #define AS_ST_VIKING     DRV_machine_status_viking_MASK
 #define AS_W_VIKRAM     0x900000u   // S14: the Viking card's RAM, 256 KB (st_mem VIK_BASE word 0x0C80000)
+#define AS_VIK_RAM_BYTES 0x40000u
 #define AS_W_VFB        0xA00000u   // S14: the Viking picture, 1280 x 1024 RGB565 = 0x280000 bytes, one buffer (st_vfb VB)
 #define AS_ST_PAUSED     DRV_machine_status_paused_MASK
 #define AS_ST_IKBD_OK    DRV_machine_status_ikbd_ok_MASK
@@ -59,6 +61,9 @@
 #define AS_MBOX_DONE     0x1A8
 #define AS_W_STAGE       0x980000u
 #define AS_MIDI_TX       AS_OFS(DRV_midi_tx_ADDR)   // S16: W one MIDI byte to the ST's MIDI IN, R free FIFO slots 0..64
+#define AS_MIDI_RX_ST    AS_OFS(DRV_midi_rx_status_ADDR)   // S20: b0 a byte of the ST's MIDI OUT is there, b1 bytes were lost (write 0x02 clears)
+#define AS_MIDI_RX       AS_OFS(DRV_midi_rx_data_ADDR)     // S20: the oldest byte
+#define AS_MIDI_RX_POP   AS_OFS(DRV_midi_rx_pop_ADDR)      // S20: any write takes it out
 #define AS_DLOG_STATUS   AS_OFS(DRV_dlog_status_ADDR)   // b0 not empty, b1 overflow (write 0x02 clears)
 #define AS_DLOG_TRACK    AS_OFS(DRV_dlog_track_ADDR)
 #define AS_DLOG_DRIVE    AS_OFS(DRV_dlog_drive_ADDR)

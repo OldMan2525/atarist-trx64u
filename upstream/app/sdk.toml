@@ -20,8 +20,8 @@ sources = ["atarist.cc", "usb_midi.cc"]                  # S16: usb_midi.cc is r
 headers = ["atarist_regs.h", "hk_defaults.h", "usb_midi.h"]
 needs = ["mouse"]
 # T239.5 D4: the tests of the library by the step of the matrix (units of tests/coreapp/run.sh built as this app: stapp, the group atarist): service = the data description of desc.toml
-# against the compiled-in descriptor (descgen) and the window slots' read-only flag and size before the mount (winslot)
-tests = { service = ["atarist_descgen", "atarist_winslot"] }
+# against the compiled-in descriptor (descgen); the Viking picture on a model of the pixel layer, the card's clear and MIDI OUT (viking, S20)
+tests = { service = ["atarist_descgen", "atarist_viking"] }
 
 # The USB mouse (the descriptor's MouseSinkSpec, caps "mouse"): engines.cc and baseset.cc call its table "mouse" (the mouse sink, Mouse Sensitivity and Mouse Acceleration)
 [[library]]

@@ -1,6 +1,6 @@
 # Provenance
 
-Every third-party or derived part of this repository: where it comes from, under which terms, what we changed. State: 2026-12-01.
+Every third-party or derived part of this repository: where it comes from, under which terms, what we changed. State: 2026-12-26.
 Rights holders who see a problem with any part listed here: please contact us, and we remove the part concerned.
 
 This repository holds no upstream machine source. It holds glue written for this project, patches against the MegaST tree, and a few
@@ -10,7 +10,7 @@ files taken from Alex Damhuis's TRX64U-MultiCore. Where a sha256 is wanted of a 
 
 | Upstream | Commit | Licence as declared | Note |
 |---|---|---|---|
-| MegaST (MEGA65 Atari ST / Falcon core) | 6ad2928967a7c5349135927428ba2a7176c89cdd | GPL v3 | TODO(user): repository URL not recorded in this repository |
+| MegaST (MEGA65 Atari ST / Falcon core) | 6ad2928967a7c5349135927428ba2a7176c89cdd | GPL v3 | https://github.com/freemchr/MegaST |
 | AtariST_MiSTer, https://github.com/MiSTer-devel/AtariST_MiSTer | 426ef87 (as noted in the work diary; MegaST is based on it) | GPL v2 or later | its authors are named in the headers of the upstream files |
 | fx68k, Jorge Cwik (inside AtariST_MiSTer/rtl/fx68k) | with AtariST_MiSTer | its own LICENSE, in the upstream tree | |
 
@@ -19,9 +19,9 @@ Not used on purpose: ikbd.mem, ikbd.hex, IKBD.ROM, IKBD.ASM (IKBD firmware), *.q
 ## 2. Patches against upstream (patches/)
 
 Each patch is a diff against the MegaST tree (paths below are those of MegaST's CORE/ directory). The files are upstream-derived: licence terms are
-those of the upstream file headers (kept in the upstream files, not repeated here), changes are the patch hunks. sha256 of the pristine file:
-TODO(user): MegaST repository URL and a checkout at the pinned commit are needed; the copy of the AtariST_MiSTer files in AtariST_MiSTer@426ef87
-does NOT match the patch context (the hunks for ikbd.sv and MCU_BIROM.v fail against it, so MegaST carries its own modified copy), so no hash is given.
+those of the upstream file headers (kept in the upstream files, not repeated here), changes are the patch hunks. sha256 of the pristine files:
+`tools/gen_tree.py` writes them into `cores/atarist/rtl/NOTICE` when it takes the files out of the pinned commit. The copy of the AtariST_MiSTer files in AtariST_MiSTer@426ef87
+does NOT match the patch context (the hunks for ikbd.sv and MCU_BIROM.v fail against it, so MegaST carries its own modified copy), so the hashes are those of MegaST's files.
 
 | Patch | Upstream files patched | What it changes |
 |---|---|---|
@@ -30,6 +30,7 @@ does NOT match the patch context (the hunks for ikbd.sv and MCU_BIROM.v fail aga
 | megast-s4.patch | AtariST_MiSTer/rtl/ikbd/hd63701/HD63701.v, AtariST_MiSTer/rtl/ikbd/ikbd.sv, AtariST_MiSTer/rtl/ikbd/rom/MCU_BIROM.v, verilog/atarist_m65.sv, sim/build.sh, sim/tb_top.sv; new sim/ikbd_ld_sys.v | external load of the IKBD ROM (EXT_LOAD) |
 | megast-s9.patch | verilog/atarist_m65.sv | TOS size setting taken from the application when BRAM_MEM = 2 (no dio download) |
 | megast-s14.patch | verilog/atarist_m65.sv | Viking / SM194 card on the external memory port when BRAM_MEM = 2 |
+| megast-s20.patch | verilog/acsi_ctrl.sv | the hard disks answer INQUIRY as "C64U" |
 
 ## 3. Taken or adapted from TRX64U-MultiCore
 
@@ -44,6 +45,7 @@ files compared were those of 07729bd583780d64f209d94b502e1a6ef45e1f17) by Alex D
 | rtl/st_fdd.v, st_audio.v, st_mouse.v, st_keys.v, st_regs.v, st_pixw.v, st_joy.v | patterns of amiga_sdc.v, amiga_audio.v, amiga_regs.v, amiga_input.v, amiga_fb.v / c128_pixw.v | written for this project, the shape follows the donor (each file says which); no text copied unless stated in its header |
 | coreapp/atarist.cc, coreapp/atarist_regs.h | shape of coreapp/cores/amiga.cc | written for this project |
 | tools/mk_host.py, tools/mk_layer2.py | derive the core's host files / layer-2 module out of the Amiga 1200's copy in the TRX tree | the TRX files themselves are not in this repository |
+| tools/host_edits.py | edits of the host copy's pix_layer.v and av_rgb.v | pending page flip dropped, pictures up to 1280 wide; the edited files are not in this repository |
 | tools/check_no_roms.sh | tools/check_no_roms.sh | copied, header and credit kept unchanged |
 | upstream/app/lib/hk_defaults.h | cores/amiga/app/lib/hk_defaults.h (v0.3.5) | copied unchanged: every 0.3.x core app carries its own copy |
 | upstream/app/ (sdk.toml, desc.toml, gateware.toml), upstream/mono/core.toml | the shape of cores/amiga1200/app and mono/core.toml | the ST's own SDK app and large-core descriptor, written for this project |
@@ -54,7 +56,7 @@ except those named above. All of the above: Alex Damhuis, GPL-3.0-or-later.
 
 ## 4. Written for this project
 
-rtl/st_ce.v, st_core.v, st_eport.v, st_fdwp.v, st_font5x7.v, st_ikbd_ce.v, st_vfb.v, st_midi.v, st_hdd.v, st_bmux.v, ikbd_rom_ld.v, the rest of rtl/, scripts/, sim/, tests/, docs/:
+rtl/st_ce.v, st_core.v, st_eport.v, st_fdwp.v, st_font5x7.v, st_ikbd_ce.v, st_vfb.v, st_midi.v, st_midi_rx.v, st_hdd.v, st_bmux.v, ikbd_rom_ld.v, the rest of rtl/, scripts/, sim/, tests/, docs/:
 OldMan2525, with Claude (Anthropic) as coding assistant; GPL v3 (LICENSE). Each file says "written for this project" where it matters.
 
 ## 5. Checks

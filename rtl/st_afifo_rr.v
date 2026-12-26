@@ -7,13 +7,15 @@
 `timescale 1ns / 1ps
 module st_afifo_rr #(
     parameter W  = 8,
-    parameter AW = 3
+    parameter AW = 3,
+    parameter AFREE = 1                             // see afull
 ) (
     input  wire         wclk,
     input  wire         wrst,
     input  wire         wr,
     input  wire [W-1:0] wdata,
     output wire         full,
+    output reg          afull = 1'b0,               // S20 (wclk): AFREE entries or fewer are free (counted with the reader's position of a few clocks ago: early, never late)
     input  wire         rclk,
     input  wire         rrst,
     input  wire         rd,
@@ -35,6 +37,15 @@ module st_afifo_rr #(
     assign full  = (wg == {~rg_w1[AW:AW-1], rg_w1[AW-2:0]});
     assign empty = (rg == wg_r1);
     assign rdata = q;
+
+    // the reader's position in binary, and the fill level it gives
+    function [AW:0] g2b(input [AW:0] g);
+        integer i;
+        begin g2b = g; for (i = 1; i <= AW; i = i + 1) g2b = g2b ^ (g >> i); end
+    endfunction
+    wire [AW:0] rb = g2b(rg_w1);
+    wire [AW:0] lvl = wptr - rb;
+    always @(posedge wclk) afull <= !wrst && (lvl >= (1 << AW) - AFREE);
 
     wire pop = rd && !empty;
     wire [AW-1:0] raddr = pop ? rnext[AW-1:0] : rptr[AW-1:0];

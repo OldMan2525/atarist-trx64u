@@ -4,6 +4,7 @@
    2. patches/megast-s4.patch  -> only the RTL files (ikbd/HD63701.v, ikbd/ikbd.sv, ikbd/rom/MCU_BIROM.v, verilog/atarist_m65.sv)   (S4: IKBD ROM load port)
    3. patches/megast-s9.patch  -> verilog/atarist_m65.sv                (S9: tos192k follows tos192k_in with BRAM_MEM = 2)
    4. patches/megast-s14.patch -> verilog/atarist_m65.sv                (S14: the Viking card with BRAM_MEM = 2, its reads off the port; if present)
+   5. patches/megast-s20.patch -> verilog/acsi_ctrl.sv                 (S20: the hard disks answer INQUIRY as "C64U    HARDDISK 0/1  C64U")
 in that order (each is made against the tree the one before leaves). Sim files (sim/*) are not part of it.
     python3 -I tools/s9_fold.py <work repo> > megast-trx.patch"""
 import re, sys, os
@@ -21,7 +22,7 @@ def name(p):
 
 out = []
 for fn, only in (("megast-s2.patch", ("CORE/verilog/atarist_m65.sv",)), ("megast-s4.patch", RTL), ("megast-s9.patch", ("CORE/verilog/atarist_m65.sv",)),
-                 ("megast-s14.patch", ("CORE/verilog/atarist_m65.sv",))):
+                 ("megast-s14.patch", ("CORE/verilog/atarist_m65.sv",)), ("megast-s20.patch", ("CORE/verilog/acsi_ctrl.sv",))):
     if not os.path.exists(os.path.join(plan, "patches", fn)) and fn == "megast-s14.patch":
         continue                                   # S14 (Viking): made on the VM by scripts/s14.sh mkpatch, committed from the paste
     t = open(os.path.join(plan, "patches", fn)).read()

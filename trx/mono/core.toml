@@ -3,11 +3,12 @@
 # The pipeline reads this file as the descriptor of a large core (T100 D9; cores/atarist has no core.toml), as the A1200's: tools/core_toml.py `list cfw`, `sources`, `get` and `env`
 id           = "atarist"
 name         = "Atari ST/STe (MegaST, 68000)"
-version      = "0.3.6"
+version      = "0.3.8"
+short        = "ST"
 app          = "blueprint"     # the generic core application; the ST's record is atarist_desc: its own app cores/atarist/app (sdk.toml, desc.toml)
 delivery     = "cfw"
 order        = 90              # S13 settles it with the maintainer
 experimental = true
 mono_env     = ["TRX_FEATURES=jtag", "TRX_DEFS=NO_C64VIDEO"]   # as the A1200: no VIC path, no C64 text in hdmi_out; Ethernet stays
-sources      = ["cores/atarist", ":(exclude)cores/atarist/mono/host"]
+sources      = ["cores/atarist", ":(exclude)cores/atarist/app"]   # S20: the host copy is an input of the bitstream (it was excluded: a change there would have given a stale cache hit); the app is not
 roms         = ["TOS", "IKBD ROM"]   # names only: the images live on the stick, never in the tree

@@ -7,7 +7,7 @@
 // Page 0 (cw_addr[16] = 0, cw_addr[15:12] = 0), byte registers (A = the Amiga block has the same register at the same address):
 //   000-003 ID "ATST"            004 CAPS 0xC0 (page 6 = the host's pixel layer, RGB565) A   005 CAPS2 0x02 (BUILD) A   006 CORE_VER 0x01 A
 //   008-00B BUILD (USR_ACCESS) A
-//   00C FEATURES (R) 0x3F (b5 MIDI IN, S16): b0 floppy dirty log (1F0), b1 audio KPIs in STAT_SEL 8..10, b2 catch-up KPI in STAT_SEL 11, b3 IKBD loader
+//   00C FEATURES (R) 0x7F (b5 MIDI IN, S16; b6 MIDI OUT, S20): b0 floppy dirty log (1F0), b1 audio KPIs in STAT_SEL 8..10, b2 catch-up KPI in STAT_SEL 11, b3 IKBD loader
 //                    status (STATUS b3..b6, 0B4), b4 frame writer registers (0B0-0B3, 0C0-0D7)
 //   010 IRQ_EN A   014 IRQ_CAUSE (write 1 clears) A   b0 a frame is complete (FB_LATEST new), b1 a floppy write is in the log,
 //                    b6 output frame start (host), b7 page flip done (host)
@@ -42,6 +42,7 @@
 //   1C0 MOUSE_DX (W) A   1C1 MOUSE_DY (W: sends the pair) A   1C2 MOUSE_BTN (RW b2:0) A
 //   1D0 MIDI_TX (W: one MIDI byte to the ST's MIDI IN, 31250 baud, st_midi; R: free FIFO slots 0..64) (S16; FEATURES b5)
 //   1D4 VMODE (RW b0: 1 = the idle raster at 60 Hz, 501 x 263; 0 = 50 Hz, 504 x 312; reset 1) (S18, the large-core 60 Hz menu recipe)
+//   1D8 MIDI_RX_ST (R b0 a byte is there, b1 bytes were lost: write 1 clears)   1D9 MIDI_RX (R: the oldest byte of the ST's MIDI OUT)   1DA MIDI_RX_POP (W: take it out) (S20; FEATURES b6)
 //   1F0 DLOG_STATUS (R) b0 not empty b1 overflow (write 1 to b1 clears) A   1F1 DLOG_TRACK (R)   1F2 DLOG_DRIVE (R)   1F3 DLOG_POP (W) A
 // Page 6 (0x6000-0x6FFF): forwarded to the host's pixel layer (PX_*) A. Everything else reads 0 and is acknowledged.
 `timescale 1ns / 1ps
@@ -86,6 +87,12 @@ module st_regs #(
     output reg         midi_we = 1'b0,               // S16: one cpu_clk per MIDI byte (1D0 write)
     output reg  [7:0]  midi_d = 8'h00,
     input  wire [6:0]  midi_free,                    // S16: free MIDI FIFO slots (1D0 read)
+    // S20: the ST's MIDI OUT (st_midi_rx; cpu_clk side of its FIFO)
+    input  wire [7:0]  mrx_data,
+    input  wire        mrx_empty,
+    input  wire        mrx_ovf,                      // another clock, quasi static
+    output reg         mrx_pop = 1'b0,
+    output reg         mrx_ovf_clr_tgl = 1'b0,
     // S17: the two ACSI hard disks (st_hdd) and the base's sector mailbox (coreapp sectors.cc)
     output reg  [1:0]  hd_mount_tgl = 2'b00,
     output reg  [1:0]  hd_present = 2'b00,
@@ -138,6 +145,8 @@ module st_regs #(
         de_s <= {de_s[0], dlog_empty};
     end
     wire fd_ev = fd_s[2] ^ fd_s[1];
+    (* ASYNC_REG = "TRUE" *) reg [1:0] mo_s = 2'b00;
+    always @(posedge clk) mo_s <= {mo_s[0], mrx_ovf};
     // multi-bit values: accepted when two samples in a row agree
     reg [7:0]  st_a = 8'd0, st_b = 8'd0, st_q = 8'd0, la_a = 8'd0, la_b = 8'd0, la_q = 8'd0, sq_a = 8'd0, sq_b = 8'd0, sq_q = 8'd0;
     reg [15:0] ov_a = 16'd0, ov_b = 16'd0, ov_q = 16'd0, sl_a = 16'd0, sl_b = 16'd0, sl_q = 16'd0, ls_a = 16'd0, ls_b = 16'd0, ls_q = 16'd0;
@@ -174,6 +183,7 @@ module st_regs #(
     always @(posedge clk) begin
         dlog_pop <= 1'b0;
         midi_we <= 1'b0;
+        mrx_pop <= 1'b0;
         dne_d <= de_s[1];
         cause <= cause | {ev_flip, ev_vsync, 4'b0000, (dne_d & ~de_s[1]), fd_ev};
         if (fd_ev) frames <= frames + 16'd1;
@@ -218,6 +228,8 @@ module st_regs #(
             12'h1C2: mouse_btn <= wdata[2:0];
             12'h1D0: begin midi_d <= wdata; midi_we <= 1'b1; end
             12'h1D4: vmode60 <= wdata[0];
+            12'h1D8: if (wdata[1]) mrx_ovf_clr_tgl <= ~mrx_ovf_clr_tgl;
+            12'h1DA: mrx_pop <= 1'b1;
             12'h1B0: rtc_v[7:0] <= wdata;   12'h1B1: rtc_v[15:8] <= wdata;  12'h1B2: rtc_v[23:16] <= wdata; 12'h1B3: rtc_v[31:24] <= wdata;
             12'h1B4: rtc_v[39:32] <= wdata; 12'h1B5: rtc_v[47:40] <= wdata; 12'h1B6: rtc_v[55:48] <= wdata; 12'h1B7: rtc_v[63:56] <= wdata;
             12'h1B8: rtc_tgl <= ~rtc_tgl;
@@ -243,7 +255,7 @@ module st_regs #(
                 10'h000: wq <= {"T", "S", "T", "A"};
                 10'h001: wq <= {8'h00, 8'h01, 8'h02, 8'hC0};
                 10'h002: wq <= build;
-                10'h003: wq <= 32'h0000003F;
+                10'h003: wq <= 32'h0000007F;
                 10'h004: wq <= {24'd0, irq_en};
                 10'h005: wq <= {24'd0, cause};
                 10'h008: wq <= ddr_cal[31:0];
@@ -265,6 +277,7 @@ module st_regs #(
                 10'h070: wq <= {8'd0, 5'd0, mouse_btn, 16'd0};
                 10'h074: wq <= {24'd0, 1'b0, midi_free};
                 10'h075: wq <= {31'd0, vmode60};
+                10'h076: wq <= {16'd0, mrx_data, 6'd0, mo_s[1], ~mrx_empty};
                 10'h06C: wq <= rtc_v[31:0];
                 10'h06D: wq <= rtc_v[63:32];
                 10'h060: wq <= {31'd0, hd_present[0]};

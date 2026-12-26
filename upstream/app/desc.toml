@@ -33,6 +33,7 @@ reg_seq = "video.frame_seq"
 reg_fb_base = "fb.fb_base"
 reg_fb_stride = "fb.fb_stride"
 bpp = 2
+picture_rows = [0, 1, 2, 5, 6, 7, 8, 9, 10, 11]   # S20: the rows of the host copy's hdmi_modes_amiga.vh; 1280 x 1024 (rows 5, 11) shows the Viking 1:1, full screen
 
 # S14: the Viking card's picture, 1280 x 1024 RGB565 at scale 1 (x0 320, y0 28), one buffer that st_vfb keeps current (no flips, no base or stride registers). h60 = 1024: the
 # visible window is the card's (T194 D7, PR #220).

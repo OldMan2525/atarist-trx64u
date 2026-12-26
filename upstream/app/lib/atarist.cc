@@ -152,6 +152,64 @@ static const ReportReg report_regs[] = {
     { "FB_OVERRUNS", AS_FB_OVERRUNS, 2 }, { "SHORT_LINES", AS_SHORT_LINES, 2 }, { "IKBD_SUM", AS_IKBD_SUM, 2 }, { "DLOG_STATUS", AS_DLOG_STATUS, 1 },
 };
 
+// ---- S14, S20: the Viking card's picture -------------------------------------------------------------------------------------------------
+// STATUS b7 (the core sets it once the ST's driver uses the card) says which picture the layer shows. The Video object is the only memory of what is shown
+// (Video::picture(); a flag of our own went stale when a reset made the pictures anew).
+//
+// The Viking has ONE buffer and never flips, so nothing repairs a wrong address. Video::poll() asks for the ST's page flips by PX_BACK, which the pixel layer
+// carries out at the next frame start. select_picture() writes the new buffer to PX_FRONT, but the flip asked for a moment before was still carried out
+// afterwards: the layer then read the ST's four 640 x 400 buffers (and the floppy image behind them) as one 1280 x 1024 picture, until the next reset. The
+// same with the last flip of the menu. So the Viking's address goes into PX_BACK as well: the LAST flip asked for is the right one, whatever was pending, and
+// it is repeated a few times a second, so that no single event can leave a wrong picture standing. (The core's pix_layer.v since S20 also drops the old flip
+// itself; this side works with any host.) Not while the menu or the still has the layer: its flips are its own.
+#define PX_BACK_REG  0x6088                              // video.h PX_BACK, through the core window (byte 3 commits)
+
+static void viking_address(CoreCtx *c)
+{
+    const uint32_t fb = c->desc->alt_video->fb_base;
+    for (int i = 0; i < 4; i++) {
+        c->io->wr(PX_BACK_REG + i, (uint8_t)(fb >> (8 * i)));
+    }
+}
+
+static void follow_viking(CoreCtx *c, uint32_t now)
+{
+    static uint32_t last;
+    if (!c->started || !c->video || !c->desc->alt_video) {
+        return;
+    }
+    const int v = (c->io->rd(AS_STATUS) & AS_ST_VIKING) ? 1 : 0;
+    const bool ours = !c->menu_open && !c->frozen;       // the layer is the core's
+    if (v != c->video->picture()) {
+        c->video->select_picture(v);
+        if (ours) {
+            c->video->show();
+        }
+        last = now - 1000;
+        printf("[atarist] picture: %s\n", v ? "Viking 1280 x 1024" : "ST");
+    }
+    if (v && ours && c->video->visible() && now - last >= 200) {
+        last = now;
+        viking_address(c);
+    }
+}
+
+// A release with the card on: its RAM (zero = white) and the frame buffer that mirrors every write to it start with the SAME picture. Before, both held what the
+// DDR2 had from earlier programs, and a dot the driver changes only in part (XOR, a byte of a word) showed the rest of that. The machine is held here and its
+// cache is empty.
+static void viking_clear(CoreCtx *c)
+{
+    static uint8_t block[4096];
+    memset(block, 0x00, sizeof(block));
+    for (uint32_t o = 0; o < AS_VIK_RAM_BYTES; o += sizeof(block)) {
+        c->io->ddr_write(AS_W_VIKRAM + o, block, sizeof(block));
+    }
+    memset(block, 0xFF, sizeof(block));
+    for (uint32_t o = 0; o < 1280u * 1024u * 2u; o += sizeof(block)) {
+        c->io->ddr_write(AS_W_VFB + o, block, sizeof(block));
+    }
+}
+
 // ---- the contributor -------------------------------------------------------------------------------------------------------------------
 static int op_as_poll(CoreCtx *c, const OpArgs &, OpOut &o)
 {
@@ -165,19 +223,24 @@ static int op_as_poll(CoreCtx *c, const OpArgs &, OpOut &o)
         for (int i = 0; i < n; i++) c->io->wr(AS_MIDI_TX, b[i]);
         if (n) o.more = 1;
     }
-    uint32_t now = c->io->now_ms();
-    // S14: the Viking card's picture (STATUS b7, set by the core once the driver uses the card) replaces the ST's on the layer
-    static int vik_shown = 0;
-    if (c->started && c->video) {
-        int v = (c->io->rd(AS_STATUS) & AS_ST_VIKING) ? 1 : 0;
-        if (v != vik_shown) {
-            vik_shown = v;
-            c->video->select_picture(v);
-            if (!c->menu_open && !c->frozen) {
-                c->video->show();
-            }
+    // S20: the ST's MIDI OUT -> the USB MIDI devices. Drained also with no device there and while the menu is open (the FIFO holds 650 ms); at most 256 bytes a pass
+    if (c->started) {
+        uint8_t st = 0;
+        int n = 0;
+        while (n < 256 && ((st = c->io->rd(AS_MIDI_RX_ST)) & 1)) {
+            usb_midi_put(c->io->rd(AS_MIDI_RX));
+            c->io->wr(AS_MIDI_RX_POP, 0);
+            n++;
+        }
+        usb_midi_flush();
+        if (n == 256) o.more = 1;
+        if (st & 2) {
+            c->io->wr(AS_MIDI_RX_ST, 2);
+            printf("[atarist] MIDI OUT: bytes lost (the application was busy)\n");
         }
     }
+    uint32_t now = c->io->now_ms();
+    follow_viking(c, now);
     if (c->started && !c->frozen && now - last >= 10000) {
         last = now;
         uint32_t fc = (uint32_t)c->io->rd(AS_FRAMES) | ((uint32_t)c->io->rd(AS_FRAMES + 1) << 8);
@@ -230,6 +293,9 @@ static void atarist_register(OpRegistry &r)
 static int as_init(CoreCtx *c, char *, int)
 {
     usb_midi_enable(true);                       // S16: claim a USB MIDI keyboard from now on
+    if (c->video) {
+        c->video->select_picture(0);             // S20: the start sets up the ST's picture (Video::init works on the one selected); a held machine shows no Viking
+    }
     engines_before_hold(c);
     c->io->wr(AS_CTRL, AS_HOLD);
     c->io->mode_reset(true);
@@ -240,10 +306,7 @@ static int as_init(CoreCtx *c, char *, int)
 // The size of the TOS file now in the window, 0 when it is not known.
 static uint32_t tos_loaded_size(CoreCtx *c)
 {
-    if (!c->eng) {
-        return 0;
-    }
-    const RomSetState &rs = c->eng->rs;
+    const RomSetState &rs = romset_state();          // SDK 0.8: the set's state is the ROM block's, no longer a member of Engines
     for (int i = 0; i < rs.count && i < ROMSET_MAX; i++) {
         if (rs.loaded[0] && !strcmp(rs.loaded, rs.m[i].name)) {
             return rs.m[i].c.size;
@@ -276,6 +339,9 @@ static int as_release(CoreCtx *c, char *, int)
 {
     rtc_load(c);
     c->io->wr(AS_MISC_CFG, (uint8_t)(regset_value(c, AS_MISC_CFG) | (tos_loaded_size(c) == AS_TOS192_BYTES ? AS_MISC_TOS192 : 0)));
+    if (regset_value(c, AS_MISC_CFG) & AS_MISC_VIKING) {
+        viking_clear(c);                         // S20
+    }
     c->io->wr(AS_CTRL, 0);
     c->io->mode_reset(false);
     return 0;
@@ -331,6 +397,7 @@ static CoreDesc make()
     // the window stayed the ST's 640 x 400 (board, build ebc5130a: the top-left 640 x 400 of the card's picture, at the ST picture's place).
     static const VideoDesc vik_video = { 1280, 1024, 1, 320, 28, 0x01000000u + AS_W_VFB, 0, 1, AS_FB_LATEST, AS_FRAME_SEQ, 0, 0, 2, 0, 1024 };
     d.alt_video = &vik_video;
+    d.picture_rows = 0x0FE7;                     // S20: the Picture list offers the rows of the host copy's hdmi_modes_amiga.vh (0-2, 5-11), 1280 x 1024 (the Viking 1:1, full screen) among them
     d.freeze = { AS_STATUS, AS_ST_PAUSED, 200, false };
     d.init = as_init;
     d.release = as_release;
