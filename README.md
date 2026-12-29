@@ -5,7 +5,8 @@ USB, the C64U's clock, IKBD keyboard/mouse/joystick) for the
 [TRX64U-MultiCore](https://github.com/jondalar/TRX64U-MultiCore) host on the Commodore 64 Ultimate.
 It is a large (flat) core: host and core are one bitstream. Credits: [CREDITS.md](CREDITS.md).
 
-**Status: experimental, core id `atarist`.** Tested on a C64 Ultimate with TRX64U-MultiCore host **0.3.8**. v0.3.8.1 (build
+**Status: experimental, core id `atarist`.** v0.3.10 is built for host **0.3.10**, with the same bitstream as v0.3.8.1 and a new menu app; it is not tested on hardware yet.
+Tested on a C64 Ultimate with TRX64U-MultiCore host **0.3.8**: v0.3.8.1 (build
 `c82b1129`) corrects the keyboard and MIDI IN and passed its test on the C64U. Tested with v0.3.8 (build `980d7218`): the Viking card's 1280 x 1024 screen from repeated cold starts and resets, the menu over it, and the normal ST screen. Tested with
 v0.3.6 (build `e5b59089`), not all of it repeated since: EmuTOS and TOS boot, keyboard, mouse, joystick, colour and mono video, floppy read and write with write protect, two ACSI
 hard disks (ICD PRO driver, booting from the hard disk, copying between the two), a USB MIDI keyboard (Alesis Q49) into the ST's
@@ -39,21 +40,22 @@ Put these on the stick in `roms/atarist/`; none are included or distributed here
 - **Video system** (menu): PAL 50 Hz, NTSC 60 Hz or PAL-60, for HDMI and the A/V port.
 
 ## Build
-The scripts in `scripts/` build the core in a TRX64U-MultiCore **v0.3.8** checkout (`cores/atarist/`), not standalone; Vivado 2024.1,
-about 45-90 min. One script does it in a build tree of its own (`~/trx-atarist-038`):
-`bash scripts/s20.sh all` = `tree` (MultiCore v0.3.8 plus `cores/atarist`, made by `tools/gen_tree.py` from this repository, MegaST at the pinned
+The scripts in `scripts/` build the core in a TRX64U-MultiCore **v0.3.10** checkout (`cores/atarist/`), not standalone; Vivado 2024.1,
+about 45-90 min. One script does it in a build tree of its own (`~/trx-atarist-0310`):
+`bash scripts/v0310.sh all` = `tree` (MultiCore v0.3.10 plus `cores/atarist`, made by `tools/gen_tree.py` from this repository, MegaST at the pinned
 commit and the Amiga 1200 host copy of the tag v0.3.7, compared with `upstream/tree.sha256`), `build` (`build_core.sh atarist`, the maintainer's
-wrapper around the tree's own `ci/` scripts) and `pack` (links the app with SDK 0.8.1 and packs the `.cor`). It clones over SSH; for HTTPS set
+wrapper around the tree's own `ci/` scripts) and `pack` (links the app with SDK 0.9.0 and packs the `.cor`). It clones over SSH; for HTTPS set
 `UP=https://github.com/Jondalar/TRX64U-MultiCore MUP=https://github.com/freemchr/MegaST`.
-Benches: `scripts/s20.sh bench` (Viking, MIDI IN and OUT, keyboard under load, the whole core), `scripts/s16.sh bench` (MIDI IN), `scripts/s17.sh bench` (hard disks).
+Benches: `scripts/v0310.sh bench` (Viking, MIDI IN and OUT, keyboard under load, the whole core), `scripts/s16.sh bench` (MIDI IN), `scripts/s17.sh bench` (hard disks).
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Versioning
-A release `vX.Y.Z` is built and tested against TRX64U-MultiCore host `X.Y.Z` and runs only on that host. A fourth number is a later build of the core for the
+A release `vX.Y.Z` is built against TRX64U-MultiCore host `X.Y.Z` and runs only on that host. A fourth number is a later build of the core for the
 same host (the menu shows the host's three numbers).
 
 | Release | Host |
 |---|---|
+| v0.3.10 | 0.3.10 (app on SDK 0.9.0, `Reset` and `Restart Core` in F1; the machine is unchanged) |
 | v0.3.8.1 | 0.3.8 (keyboard and MIDI IN bytes no longer damaged under load) |
 | v0.3.8 | 0.3.8 (Viking fixed and in full width, USB MIDI OUT) |
 | v0.3.6 | 0.3.6 (first release: hard disks, USB MIDI IN, clock, 60 Hz A/V menu) |

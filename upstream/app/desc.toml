@@ -182,16 +182,7 @@ group = "input"
 values = ["Off", "Adaptive"]
 apply = "mouse.accel"
 
-[[task]]
-label = "Reset"
-op = "machine.cold_reset"
-closes_menu = true                     # reloads TOS when the choice names another file
-
-[[task]]
-label = "Reload TOS, Reset"
-op = "machine.reload_roms"
-closes_menu = true
-
+# Reset (machine.cold_reset: reloads TOS when the choice names another file) and Restart Core are the base's own rows since SDK 0.9.0 (api.md 6.15.1b)
 [[task]]
 label = "Eject DF0"
 op = "window.eject"

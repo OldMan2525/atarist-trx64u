@@ -1,6 +1,7 @@
 # Development notes (Atari ST core)
 
-> **0.3.8 note (2026-12-26):** v0.3.8 is built with `scripts/s20.sh` (README "Build"). `sim/s20` holds its benches; `sim/s20/sys/run.sh` runs a 68000 program on the whole core.
+> **0.3.10 note (2026-12-29):** v0.3.10 is built with `scripts/v0310.sh` (MultiCore v0.3.10, SDK 0.9.0), which replaces `scripts/s20.sh`.
+> **0.3.8 note (2026-12-26):** v0.3.8 was built with `scripts/s20.sh` (README "Build"). `sim/s20` holds its benches; `sim/s20/sys/run.sh` runs a 68000 program on the whole core.
 > v0.3.8.1: `sim/s21` (keyboard and MIDI IN while the machine lags and catches up; `sim/s21/sys/run.sh` on the whole core).
 
 > **0.3.6 note (2026-12-21):** the steps below describe the 0.2.x builds. From v0.3.6 the core is built with `scripts/s18.sh`

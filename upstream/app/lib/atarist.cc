@@ -124,8 +124,7 @@ static const OpBind hd0[] = { B_INT("unit", 0) }, hd1[] = { B_INT("unit", 1) };
 static const OpBind mhd0[] = { B_FILE("path"), B_INT("unit", 0) }, mhd1[] = { B_FILE("path"), B_INT("unit", 1) };
 
 static const Task tasks[] = {
-    { "Reset",             "machine.cold_reset",  0, 0, true },      // reloads TOS when the choice names another file
-    { "Reload TOS, Reset", "machine.reload_roms", 0, 0, true },
+    // Reset (machine.cold_reset: reloads TOS when the choice names another file) and Restart Core are the base's own rows since SDK 0.9.0
     { "Eject DF0", "window.eject", df0, 1, false }, { "Eject DF1", "window.eject", df1, 1, false },
     { "Eject HD0", "sectors.eject", hd0, 1, false }, { "Eject HD1", "sectors.eject", hd1, 1, false },
 };

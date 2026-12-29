@@ -3,7 +3,7 @@
 # The pipeline reads this file as the descriptor of a large core (T100 D9; cores/atarist has no core.toml), as the A1200's: tools/core_toml.py `list cfw`, `sources`, `get` and `env`
 id           = "atarist"
 name         = "Atari ST/STe (MegaST, 68000)"
-version      = "0.3.8"
+version      = "0.3.10"
 short        = "ST"
 app          = "blueprint"     # the generic core application; the ST's record is atarist_desc: its own app cores/atarist/app (sdk.toml, desc.toml)
 delivery     = "cfw"
