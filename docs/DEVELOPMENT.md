@@ -1,6 +1,7 @@
 # Development notes (Atari ST core)
 
-> **0.3.10 note (2026-12-29):** v0.3.10 is built with `scripts/v0310.sh` (MultiCore v0.3.10, SDK 0.9.0), which replaces `scripts/s20.sh`.
+> **0.4.0 note (2026-12-30):** v0.4.0 is built with `scripts/v0400.sh` (MultiCore v0.4.0, SDK 0.10.0) for the XC7A50T and the XC7A100T.
+> **0.3.10 note (2026-12-29):** v0.3.10 was built with `scripts/v0310.sh` (MultiCore v0.3.10, SDK 0.9.0), which replaces `scripts/s20.sh`.
 > **0.3.8 note (2026-12-26):** v0.3.8 was built with `scripts/s20.sh` (README "Build"). `sim/s20` holds its benches; `sim/s20/sys/run.sh` runs a 68000 program on the whole core.
 > v0.3.8.1: `sim/s21` (keyboard and MIDI IN while the machine lags and catches up; `sim/s21/sys/run.sh` on the whole core).
 
@@ -10,7 +11,7 @@
 Condensed from the former PLAN.md working diary.
 
 ## Architecture
-- Core id `atarist`, large (flat, `.cfw`) core on the XC7A50T, `experimental = true`, host 0.2.0.
+- Core id `atarist`, large (flat, `.cfw`) core on the XC7A50T and the XC7A100T, `experimental = true`, host 0.2.0.
 - Machine: MegaST `atarist_m65` (fx68k, GST MCU/shifter, MFP, YM2149, fdc1772, Blitter, HD6301 IKBD),
   small parameterised patches in `patches/` (default = upstream behaviour).
 - ST RAM (512 KB to 4 MB) lives in DDR2 behind a cache with a whole-machine stall on a miss (`rtl/st_mem.v`).

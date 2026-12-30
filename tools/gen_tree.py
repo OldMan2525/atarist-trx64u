@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""S20: makes the whole core folder cores/atarist in a TRX64U-MultiCore v0.3.10 checkout, in one step and from nothing but git objects:
+"""S20: makes the whole core folder cores/atarist in a TRX64U-MultiCore v0.4.0 checkout, in one step and from nothing but git objects:
     python3 -I tools/gen_tree.py <TRX checkout (has the tag v0.3.7)> <MegaST checkout> [--write-sums | --check]
   this work repo   rtl/*.v, patches, trx/mono, upstream/app
   MegaST 6ad2928   the vendored sources (scripts/s1_files.txt), taken out of that commit whatever is checked out; never the IKBD firmware
@@ -24,7 +24,7 @@ def py(tool, *a):
     return r.stdout
 if not os.path.isfile(os.path.join(trx, "host/bootrom_core_pkg.vhd")): die("%s is no MultiCore checkout" % trx)
 ver = re.search(r'(?m)^version = "([^"]+)"', open(os.path.join(trx, "bundle.toml")).read()).group(1)
-if ver != "0.3.10": die("the checkout is MultiCore %s, not 0.3.10" % ver)
+if ver != "0.4.0": die("the checkout is MultiCore %s, not 0.4.0" % ver)
 shutil.rmtree(D, ignore_errors=True)
 os.makedirs(D + "/rtl/src"); os.makedirs(D + "/mono")
 # MegaST
