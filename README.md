@@ -5,7 +5,7 @@ USB, the C64U's clock, IKBD keyboard/mouse/joystick) for the
 [TRX64U-MultiCore](https://github.com/jondalar/TRX64U-MultiCore) host on the Commodore 64 Ultimate.
 It is a large (flat) core: host and core are one bitstream. Credits: [CREDITS.md](CREDITS.md).
 
-**Status: experimental, core id `atarist`.** v0.4.0 is built for host **0.4.0**, with the same machine as v0.3.8.1 and a new menu app; on a C64 Ultimate (XC7A50T, 2026-12-30) uEmacs runs from a hard disk image on the Viking screen. The XC7A100T file has not been tested on hardware yet.
+**Status: experimental, core id `atarist`.** v0.4.0 is built for host **0.4.0**, with the same machine as v0.3.8.1 and a new menu app; on a C64 Ultimate (XC7A50T, 2026-12-30) uEmacs runs from a hard disk image on the Viking screen. The XC7A100T file runs on real hardware too (2026-12-31), the same as the other one.
 Tested on a C64 Ultimate with TRX64U-MultiCore host **0.3.8**: v0.3.8.1 (build
 `c82b1129`) corrects the keyboard and MIDI IN and passed its test on the C64U. Tested with v0.3.8 (build `980d7218`): the Viking card's 1280 x 1024 screen from repeated cold starts and resets, the menu over it, and the normal ST screen. Tested with
 v0.3.6 (build `e5b59089`), not all of it repeated since: EmuTOS and TOS boot, keyboard, mouse, joystick, colour and mono video, floppy read and write with write protect, two ACSI
